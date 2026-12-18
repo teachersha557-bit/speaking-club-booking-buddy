@@ -1,7 +1,7 @@
 // Shared helper for the scheduled functions: calls this site's protected job
 // endpoint with the CRON_SECRET. All job logic lives in the main app so it is
 // identical on Netlify and Lovable.
-export async function runJob(kind: "payments" | "class_reminders" | "renewal_reminders") {
+export async function runJob(kind: "payments" | "class_reminders" | "month_emails") {
   const base = process.env.URL || process.env.DEPLOY_PRIME_URL;
   const secret = process.env.CRON_SECRET;
   if (!base || !secret) {

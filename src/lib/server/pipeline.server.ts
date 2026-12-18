@@ -1,22 +1,48 @@
-// Booking engine: booking creation, payment verification, allocation,
-// calendar, email, WhatsApp. Every step is idempotent so cron retries,
-// duplicate webhooks and admin retries are safe.
+/* eslint-disable @typescript-eslint/no-explicit-any -- loosely typed Supabase/Google/BCL payloads */
+// Booking engine: packages (1-3 monthly blocks), payment verification, calendar,
+// email, WhatsApp. Every step is idempotent so cron retries, duplicate webhooks
+// and admin retries are safe.
+//
+// Model: a cohort has up to 3 MONTH BLOCKS of 4 classes. Everyone in a block attends
+// all of its classes, so seats (10) are counted per block and each block has ONE
+// Google Calendar event / Meet link. A booking covers 1-3 consecutive blocks, paid upfront.
 import {
-  bclCanCreateLinks, bclCanVerify, bclCreatePaymentLink, bclFormUrl, bclGetTransaction,
-  calAddAttendee, calCreateClassEvent, calFindClassEvent, calGetEvent, calRemoveAttendee,
-  calendarConfigured, gmailConfigured, gmailSend, meetFrom, TEMPLATE_CLASS, TEMPLATE_RENEWAL,
-  waSendTemplate, whatsappLive,
+  bclCanCreateLinks,
+  bclCanVerify,
+  bclCreatePaymentLink,
+  bclFormUrl,
+  bclGetTransaction,
+  calAddAttendee,
+  calCreateBlockEvent,
+  calFindBlockEvent,
+  calGetEvent,
+  calRemoveAttendee,
+  calendarConfigured,
+  gmailConfigured,
+  gmailSend,
+  meetFrom,
+  TEMPLATE_CLASS,
+  waSendTemplate,
+  whatsappLive,
 } from "./integrations.server";
 import {
-  PRICE_MYR, addDays, fmtEn, fmtMs, isValidStart, mytParts, packageDates, renewalEligibility, toCompact,
+  continueDue,
+  fmtEn,
+  fmtMoney,
+  monthLinkDate,
+  monthLinkDue,
+  mytParts,
+  toCompact,
 } from "../schedule";
 import { REF_RE, extractReferences, generateReference } from "../booking-rules";
 
-export const SITE_URL = (process.env["PUBLIC_SITE_URL"] || "https://teachershaspeaking.netlify.app").replace(/\/+$/, "");
-/** Where the renewal reminder sends students (the existing Netlify booking section). */
-export const RENEWAL_URL = process.env["PUBLIC_BOOKING_URL"] || `${SITE_URL}/#daftar`;
+export const SITE_URL = (
+  process.env["PUBLIC_SITE_URL"] || "https://teachershaspeaking.netlify.app"
+).replace(/\/+$/, "");
 
-async function db() {
+// The Supabase client is used untyped here: the generated types file is maintained by hand
+// and the cohort tables are newer than it.
+async function db(): Promise<any> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
@@ -25,8 +51,91 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slic
 const nowIso = () => new Date().toISOString();
 const timeLeft = (deadline: number) => Date.now() < deadline;
 
-export function bookingPageUrl(reference: string, start: string) {
-  return `${SITE_URL}/booking/${reference}?s=${toCompact(start)}`;
+export function bookingPageUrl(reference: string, firstClassDate: string) {
+  return `${SITE_URL}/booking/${reference}?s=${toCompact(firstClassDate)}`;
+}
+
+// ---------------------------------------------------------------------------
+// 0. Cohort + availability
+// ---------------------------------------------------------------------------
+export interface BlockInfo {
+  id: string;
+  cohort: string;
+  month_no: number;
+  label: string;
+  first_class_at: string;
+  capacity: number;
+  taken: number;
+  is_open: boolean;
+  dates: string[];
+}
+
+async function loadBlocks(sb: any): Promise<BlockInfo[]> {
+  const { data, error } = await sb.rpc("block_availability");
+  if (error) throw error;
+  return (data ?? []).map((r: any) => ({
+    id: r.block_id,
+    cohort: r.cohort,
+    month_no: r.month_no,
+    label: r.label,
+    first_class_at: r.first_class_at,
+    capacity: r.capacity,
+    taken: r.taken,
+    is_open: r.is_open,
+    dates: [...(r.dates ?? [])].sort(),
+  }));
+}
+
+async function loadPackages(
+  sb: any,
+): Promise<{ months: number; classes: number; per_month: number; total: number }[]> {
+  const { data, error } = await sb.from("packages").select("*").order("months");
+  if (error) throw error;
+  return (data ?? []).map((p: any) => ({
+    months: p.months,
+    classes: p.classes,
+    per_month: Number(p.per_month),
+    total: Number(p.total),
+  }));
+}
+
+/**
+ * Public view of the cohort for the website: which months can be started and with
+ * which package lengths. Totals are NOT returned (the site only shows per-month prices).
+ */
+export async function getAvailability() {
+  const sb = await db();
+  const [blocks, packages] = await Promise.all([loadBlocks(sb), loadPackages(sb)]);
+  const months = blocks.map((b) => ({
+    month: b.month_no,
+    label: b.label,
+    dates: b.dates,
+    first_class: b.dates[0] ?? null,
+    capacity: b.capacity,
+    remaining: Math.max(0, b.capacity - b.taken),
+    status: !b.is_open ? "closed" : b.taken >= b.capacity ? "full" : "open",
+  }));
+  const starts = months
+    .filter((m) => m.status === "open")
+    .map((m) => {
+      const lengths: number[] = [];
+      for (let k = 1; m.month + k - 1 <= months.length; k++) {
+        const covered = months.slice(m.month - 1, m.month - 1 + k);
+        if (covered.some((c) => c.status !== "open")) break;
+        lengths.push(k);
+      }
+      return { month: m.month, label: m.label, first_class: m.first_class, months: lengths };
+    });
+  return {
+    state: months.some((m) => m.status !== "closed") ? "open" : "coming_soon",
+    packages: packages.map((p) => ({
+      months: p.months,
+      classes: p.classes,
+      per_month: p.per_month,
+    })),
+    months,
+    starts,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -37,44 +146,191 @@ export interface NewBooking {
   email: string;
   whatsapp: string; // already E.164
   whatsapp_consent: boolean;
-  start: string; // YYYY-MM-DD
+  start: string; // first class date of the first month, YYYY-MM-DD
+  months: number; // 1 | 2 | 3
+  referral_code?: string | undefined;
   reference?: string | undefined;
 }
 
+export type BookingErrorCode =
+  | "INVALID_DATE"
+  | "INVALID_PACKAGE"
+  | "NO_COHORT"
+  | "BLOCK_CLOSED"
+  | "FULL"
+  | "ALREADY_BOOKED"
+  | "INVALID_CODE"
+  | "SELF_REFERRAL"
+  | "CODE_NOT_ELIGIBLE"
+  | "RATE_LIMIT";
+
 export type CreateResult =
-  | { ok: true; reference: string; start_date: string; dates: string[]; hold_expires_at: string | null; payment_url: string; payment_mode: string; booking_url: string; existing: boolean }
-  | { ok: false; error: "INVALID_DATE" | "FULL" | "ALREADY_BOOKED" | "RATE_LIMIT"; full_dates?: string[]; reference?: string; status?: string };
+  | ({
+      ok: true;
+      payment_url: string;
+      payment_mode: string;
+      booking_url: string;
+      existing: boolean;
+    } & PublicBooking)
+  | {
+      ok: false;
+      error: BookingErrorCode;
+      full_months?: number[];
+      reference?: string;
+      status?: string;
+    };
+
+export interface PublicBooking {
+  reference: string;
+  status: string; // held | confirmed | expired | needs_resolution | cancelled
+  payment_status: string;
+  months: number;
+  classes: number;
+  start_date: string; // first class date (the ?s= value on the booking page)
+  blocks: { month: number; label: string; dates: string[] }[];
+  list_price: number;
+  friend_discount: number;
+  credit_applied: number;
+  amount_due: number;
+  hold_expires_at: string | null;
+  payment_url: string | null;
+  payment_mode: string;
+  confirmed_at: string | null;
+  referral_code: string | null;
+}
+
+interface LoadedBlock {
+  position: number;
+  attendee_added: boolean;
+  id: string;
+  cohort: string;
+  month_no: number;
+  label: string;
+  meet_link: string | null;
+  calendar_event_id: string | null;
+  dates: string[];
+}
+
+async function loadBooking(sb: any, match: { id?: string; reference?: string }) {
+  let q = sb
+    .from("bookings")
+    .select(
+      "*, students(*), booking_blocks(position, attendee_added, block_id, class_blocks(id, cohort, month_no, label, meet_link, calendar_event_id, class_sessions(class_date)))",
+    );
+  q = match.id ? q.eq("id", match.id) : q.eq("reference", match.reference);
+  const { data: b, error } = await q.maybeSingle();
+  if (error) throw error;
+  if (!b) return null;
+  const blocks: LoadedBlock[] = ((b.booking_blocks ?? []) as any[])
+    .map((r) => ({
+      position: r.position,
+      attendee_added: r.attendee_added,
+      id: r.class_blocks.id,
+      cohort: r.class_blocks.cohort,
+      month_no: r.class_blocks.month_no,
+      label: r.class_blocks.label,
+      meet_link: r.class_blocks.meet_link,
+      calendar_event_id: r.class_blocks.calendar_event_id,
+      dates: ((r.class_blocks.class_sessions ?? []) as any[])
+        .map((s) => s.class_date as string)
+        .sort(),
+    }))
+    .sort((x, y) => x.position - y.position);
+  return {
+    b,
+    student: b.students as {
+      id: string;
+      name: string;
+      email: string;
+      referral_code: string | null;
+      marketing_opt_out: boolean;
+      whatsapp: string | null;
+      whatsapp_consent: boolean;
+      active: boolean;
+    },
+    blocks,
+  };
+}
+
+function publicView(b: any, blocks: LoadedBlock[], referralCode: string | null): PublicBooking {
+  const holdActive =
+    b.status === "held" && !!b.hold_expires_at && Date.parse(b.hold_expires_at) > Date.now();
+  return {
+    reference: b.reference,
+    status: b.status === "held" && !holdActive ? "expired" : b.status,
+    payment_status: b.payment_status,
+    months: b.months,
+    classes: blocks.reduce((n, x) => n + x.dates.length, 0),
+    start_date: blocks[0]?.dates[0] ?? b.start_date,
+    blocks: blocks.map((x) => ({ month: x.month_no, label: x.label, dates: x.dates })),
+    list_price: Number(b.list_price ?? b.price),
+    friend_discount: Number(b.friend_discount ?? 0),
+    credit_applied: Number(b.credit_applied ?? 0),
+    amount_due: Number(b.price),
+    hold_expires_at: holdActive ? b.hold_expires_at : null,
+    payment_url: holdActive ? b.payment_link : null,
+    payment_mode: b.payment_mode,
+    confirmed_at: b.confirmed_at,
+    referral_code: b.status === "confirmed" ? referralCode : null,
+  };
+}
 
 export async function createBooking(input: NewBooking, now = new Date()): Promise<CreateResult> {
-  if (!isValidStart(input.start, now)) return { ok: false, error: "INVALID_DATE" };
   const sb = await db();
   const email = input.email.trim().toLowerCase();
+  const blocks = await loadBlocks(sb);
+  const startBlock = blocks.find((b) => b.dates[0] === input.start);
+  if (!startBlock) return { ok: false, error: "INVALID_DATE" };
 
   // Simple abuse guard: max 6 booking attempts per email per hour.
   const { data: st } = await sb.from("students").select("id").eq("email", email).maybeSingle();
   if (st) {
-    const { count } = await sb.from("bookings").select("id", { count: "exact", head: true })
-      .eq("student_id", st.id).gte("created_at", new Date(now.getTime() - 3600e3).toISOString());
+    const { count } = await sb
+      .from("bookings")
+      .select("id", { count: "exact", head: true })
+      .eq("student_id", st.id)
+      .gte("created_at", new Date(now.getTime() - 3600e3).toISOString());
     if ((count ?? 0) >= 6) return { ok: false, error: "RATE_LIMIT" };
   }
 
-  let reference = input.reference && REF_RE.test(input.reference) ? input.reference : generateReference();
+  let reference =
+    input.reference && REF_RE.test(input.reference) ? input.reference : generateReference();
   let res: any = null;
   for (let attempt = 0; attempt < 4; attempt++) {
     const { data, error } = await sb.rpc("create_booking", {
-      _ref: reference, _name: input.name.trim(), _email: email, _whatsapp: input.whatsapp,
-      _consent: input.whatsapp_consent, _start: input.start,
+      _ref: reference,
+      _name: input.name.trim(),
+      _email: email,
+      _whatsapp: input.whatsapp,
+      _consent: input.whatsapp_consent,
+      _start_month: startBlock.month_no,
+      _months: input.months,
+      _code: input.referral_code ?? null,
     });
-    if (!error) { res = data; break; }
-    if ((error as any).code === "23505") { reference = generateReference(); continue; } // reference taken
+    if (!error) {
+      res = data;
+      break;
+    }
+    if ((error as any).code === "23505") {
+      reference = generateReference();
+      continue;
+    } // reference taken
     throw error;
   }
   if (!res) throw new Error("Could not allocate a booking reference");
-  if (!res.ok) return { ok: false, error: res.error, full_dates: res.full_dates, reference: res.reference, status: res.status };
+  if (!res.ok)
+    return {
+      ok: false,
+      error: res.error,
+      full_months: res.full_months,
+      reference: res.reference,
+      status: res.status,
+    };
 
   const ref: string = res.reference ?? reference;
-  const { data: b, error: bErr } = await sb.from("bookings").select("*").eq("id", res.booking_id).single();
-  if (bErr) throw bErr;
+  const loaded = await loadBooking(sb, { id: res.booking_id });
+  if (!loaded) throw new Error("Booking vanished");
+  const { b, blocks: bblocks } = loaded;
 
   let paymentUrl: string | null = b.payment_link;
   let mode: string = b.payment_mode ?? "link";
@@ -83,67 +339,73 @@ export async function createBooking(input: NewBooking, now = new Date()): Promis
     paymentUrl = bclFormUrl();
     if (bclCanCreateLinks()) {
       try {
-        paymentUrl = await bclCreatePaymentLink({ reference: ref, name: input.name, email, phone: input.whatsapp, amount: PRICE_MYR });
+        paymentUrl = await bclCreatePaymentLink({
+          reference: ref,
+          name: input.name,
+          email,
+          phone: input.whatsapp,
+          amount: Number(b.price),
+          description: `${b.months} bulan`,
+        });
         mode = "link";
       } catch (e) {
         console.error("BCL payment link failed; falling back to the BCL form", errMsg(e));
-        await sb.from("webhook_logs").insert({ source: "bcl", event_type: "payment_link_error", booking_reference: ref, status: "error", error: errMsg(e) });
+        await sb.from("webhook_logs").insert({
+          source: "bcl",
+          event_type: "payment_link_error",
+          booking_reference: ref,
+          status: "error",
+          error: errMsg(e),
+        });
       }
     }
-    await sb.from("bookings").update({ payment_link: paymentUrl, payment_mode: mode }).eq("id", b.id);
+    await sb
+      .from("bookings")
+      .update({ payment_link: paymentUrl, payment_mode: mode })
+      .eq("id", b.id);
   }
 
+  const view = publicView({ ...b, payment_link: paymentUrl, payment_mode: mode }, bblocks, null);
   return {
-    ok: true, reference: ref, start_date: b.start_date, dates: packageDates(b.start_date),
-    hold_expires_at: b.hold_expires_at, payment_url: paymentUrl, payment_mode: mode,
-    booking_url: bookingPageUrl(ref, b.start_date), existing: !!res.existing,
+    ok: true,
+    ...view,
+    payment_url: paymentUrl,
+    payment_mode: mode,
+    booking_url: bookingPageUrl(ref, view.start_date),
+    existing: !!res.existing,
   };
 }
 
-/** Public, PII-free booking status for the Netlify booking page. */
-export async function getPublicBooking(reference: string) {
+/** Public booking status for the Netlify booking page (no personal data, no Meet links). */
+export async function getPublicBooking(reference: string): Promise<PublicBooking | null> {
   const sb = await db();
-  const { data: found } = await sb.from("bookings").select("*").eq("reference", reference).maybeSingle();
-  if (!found) return null;
-  let b = found;
+  let loaded = await loadBooking(sb, { reference });
+  if (!loaded) return null;
 
   // Opportunistic payment check (throttled to once per 30 s per booking).
+  const { b } = loaded;
   const unpaid = (b.status === "held" || b.status === "expired") && b.payment_status !== "paid";
   const stale = !b.last_checked_at || Date.now() - Date.parse(b.last_checked_at) > 30_000;
   if (unpaid && stale && b.payment_mode === "link" && bclCanVerify()) {
     try {
       await verifyPayment({ reference, source: "status_check", deadline: Date.now() + 6000 });
-      const { data: fresh } = await sb.from("bookings").select("*").eq("reference", reference).maybeSingle();
-      if (fresh) b = fresh;
+      loaded = (await loadBooking(sb, { reference })) ?? loaded;
     } catch (e) {
       console.error("status check verify failed", errMsg(e));
     }
   }
-
-  const holdActive = b.status === "held" && !!b.hold_expires_at && Date.parse(b.hold_expires_at) > Date.now();
-  const status = b.status === "held" && !holdActive ? "expired" : b.status;
-  return {
-    reference: b.reference,
-    status, // held | confirmed | expired | needs_resolution | cancelled
-    payment_status: b.payment_status,
-    start_date: b.start_date,
-    dates: packageDates(b.start_date),
-    price_myr: Number(b.price),
-    hold_expires_at: holdActive ? b.hold_expires_at : null,
-    payment_url: holdActive ? b.payment_link : null,
-    payment_mode: b.payment_mode,
-    confirmed_at: b.confirmed_at,
-  };
+  return publicView(loaded.b, loaded.blocks, loaded.student.referral_code);
 }
 
-/** Seat availability for upcoming Tuesdays (public, no personal data). */
-export async function getAvailability(now = new Date(), weeks = 12) {
-  const { nextEligibleTuesday } = await import("../schedule");
+/** Is this referral code real? (Used by the website's code box; reveals nothing else.) */
+export async function checkReferralCode(code: string): Promise<boolean> {
   const sb = await db();
-  const from = nextEligibleTuesday(now);
-  const { data, error } = await sb.rpc("class_availability", { _from: from, _weeks: weeks });
-  if (error) throw error;
-  return (data ?? []).map((r: any) => ({ date: r.class_date, capacity: r.capacity, remaining: Math.max(0, r.capacity - r.taken) }));
+  const { data } = await sb
+    .from("students")
+    .select("id")
+    .eq("referral_code", code.trim().toUpperCase())
+    .maybeSingle();
+  return !!data;
 }
 
 // ---------------------------------------------------------------------------
@@ -163,10 +425,21 @@ export async function verifyPayment(o: VerifyOpts): Promise<string> {
   const sb = await db();
   const orderNumber = o.orderNumber ?? o.reference;
   const deadline = o.deadline ?? Date.now() + 8000;
-  const { data: b, error: bookingError } = await sb.from("bookings").select("*, students(*)").eq("reference", o.reference).maybeSingle();
+  const { data: b, error: bookingError } = await sb
+    .from("bookings")
+    .select("*, students(*)")
+    .eq("reference", o.reference)
+    .maybeSingle();
   if (bookingError) throw bookingError;
   if (!b) {
-    await sb.from("webhook_logs").insert({ source: o.source, event_type: "verify", booking_reference: o.reference, order_number: orderNumber, status: "unmatched", error: "No booking with this reference" });
+    await sb.from("webhook_logs").insert({
+      source: o.source,
+      event_type: "verify",
+      booking_reference: o.reference,
+      order_number: orderNumber,
+      status: "unmatched",
+      error: "No booking with this reference",
+    });
     return "unmatched";
   }
   await sb.from("bookings").update({ last_checked_at: nowIso() }).eq("id", b.id);
@@ -177,75 +450,148 @@ export async function verifyPayment(o: VerifyOpts): Promise<string> {
 
   const t = await bclGetTransaction(orderNumber);
   if (!t.found) {
-    if (o.source === "admin") throw new Error(`BCL has no transaction with order number ${orderNumber}`);
+    if (o.source === "admin")
+      throw new Error(`BCL has no transaction with order number ${orderNumber}`);
     return b.status;
   }
 
   // Is this BCL order already linked to a different booking?
-  const { data: prior } = await sb.from("payments").select("*").eq("order_number", orderNumber).maybeSingle();
+  const { data: prior } = await sb
+    .from("payments")
+    .select("*")
+    .eq("order_number", orderNumber)
+    .maybeSingle();
   if (prior?.booking_reference && prior.booking_reference !== o.reference) {
-    await sb.from("webhook_logs").insert({ source: o.source, event_type: "verify", booking_reference: o.reference, order_number: orderNumber, status: "needs_resolution", error: `BCL order ${orderNumber} is already linked to ${prior.booking_reference}` });
-    if (o.source === "admin") throw new Error(`BCL order ${orderNumber} is already linked to ${prior.booking_reference}`);
+    await sb.from("webhook_logs").insert({
+      source: o.source,
+      event_type: "verify",
+      booking_reference: o.reference,
+      order_number: orderNumber,
+      status: "needs_resolution",
+      error: `BCL order ${orderNumber} is already linked to ${prior.booking_reference}`,
+    });
+    if (o.source === "admin")
+      throw new Error(`BCL order ${orderNumber} is already linked to ${prior.booking_reference}`);
     return b.status;
   }
   const problems: string[] = [];
   if (t.orderNumber !== orderNumber) problems.push("order number mismatch");
   if (!t.isPaid || t.status !== 3) problems.push(`not paid (${t.statusDescription ?? t.status})`);
   if ((t.currency ?? "").toUpperCase() !== "MYR") problems.push(`currency ${t.currency}`);
-  if (!Number.isFinite(t.subtotal) || Math.round(Number(t.subtotal) * 100) !== Math.round(Number(b.price) * 100)) problems.push(`amount ${t.subtotal}`);
+  if (
+    !Number.isFinite(t.subtotal) ||
+    Math.round(Number(t.subtotal) * 100) !== Math.round(Number(b.price) * 100)
+  )
+    problems.push(`amount ${t.subtotal}`);
   const student = (b as any).students;
-  const emailOk = !!t.payerEmail && !!student?.email && t.payerEmail.toLowerCase() === student.email.toLowerCase();
+  const emailOk =
+    !!t.payerEmail &&
+    !!student?.email &&
+    t.payerEmail.toLowerCase() === student.email.toLowerCase();
   if (!emailOk && !o.identityOverride) problems.push("payer email differs from booking email");
 
-  const { error: paymentError } = await sb.from("payments").upsert({
-    order_number: orderNumber, booking_reference: o.reference, booking_id: b.id,
-    amount: t.amount, subtotal: t.subtotal, currency: t.currency,
-    status: t.statusDescription ?? String(t.status), is_paid: t.isPaid,
-    verification_result: problems.length ? problems.join("; ") : o.identityOverride && !emailOk ? "verified (identity checked by admin)" : "verified",
-    verified_at: nowIso(), audit: t.raw as any,
-  }, { onConflict: "order_number" });
+  const { error: paymentError } = await sb.from("payments").upsert(
+    {
+      order_number: orderNumber,
+      booking_reference: o.reference,
+      booking_id: b.id,
+      amount: t.amount,
+      subtotal: t.subtotal,
+      currency: t.currency,
+      status: t.statusDescription ?? String(t.status),
+      is_paid: t.isPaid,
+      verification_result: problems.length
+        ? problems.join("; ")
+        : o.identityOverride && !emailOk
+          ? "verified (identity checked by admin)"
+          : "verified",
+      verified_at: nowIso(),
+      audit: t.raw as any,
+    },
+    { onConflict: "order_number" },
+  );
   if (paymentError) throw paymentError;
 
   if (!t.isPaid) {
-    if (t.status === 2) await sb.from("bookings").update({ payment_status: "failed" }).eq("id", b.id).neq("status", "confirmed");
+    if (t.status === 2)
+      await sb
+        .from("bookings")
+        .update({ payment_status: "failed" })
+        .eq("id", b.id)
+        .neq("status", "confirmed");
     return b.status;
   }
 
   // A second, different successful payment for an already-confirmed booking.
   if (b.status === "confirmed") {
-    const { data: others } = await sb.from("payments").select("order_number").eq("booking_id", b.id).not("processed_at", "is", null).neq("order_number", orderNumber);
+    const { data: others } = await sb
+      .from("payments")
+      .select("order_number")
+      .eq("booking_id", b.id)
+      .not("processed_at", "is", null)
+      .neq("order_number", orderNumber);
     if (others?.length) {
-      await sb.from("payments").update({ resolution_status: "flagged", verification_result: "duplicate payment for a confirmed booking (refund?)" }).eq("order_number", orderNumber);
+      await sb
+        .from("payments")
+        .update({
+          resolution_status: "flagged",
+          verification_result: "duplicate payment for a confirmed booking (refund?)",
+        })
+        .eq("order_number", orderNumber);
       return "confirmed";
     }
   }
 
   if (problems.length) {
     if (b.status !== "confirmed") {
-      await sb.from("bookings").update({ status: "needs_resolution", payment_status: "paid", hold_expires_at: null, resolution_note: problems.join("; ") }).eq("id", b.id);
+      await sb
+        .from("bookings")
+        .update({
+          status: "needs_resolution",
+          payment_status: "paid",
+          hold_expires_at: null,
+          resolution_note: problems.join("; "),
+        })
+        .eq("id", b.id);
     }
-    await sb.from("payments").update({ resolution_status: "flagged" }).eq("order_number", orderNumber);
+    await sb
+      .from("payments")
+      .update({ resolution_status: "flagged" })
+      .eq("order_number", orderNumber);
     return b.status === "confirmed" ? "confirmed" : "needs_resolution";
   }
 
   // Claim processing so two concurrent calls don't double-process.
-  await sb.from("payments").update({ processed_at: nowIso() }).eq("order_number", orderNumber).is("processed_at", null);
+  await sb
+    .from("payments")
+    .update({ processed_at: nowIso() })
+    .eq("order_number", orderNumber)
+    .is("processed_at", null);
   const { data: result, error } = await sb.rpc("confirm_booking", { _bid: b.id });
   if (error) throw error;
   if (result === "needs_resolution") {
-    await sb.from("payments").update({ resolution_status: "flagged" }).eq("order_number", orderNumber);
+    await sb
+      .from("payments")
+      .update({ resolution_status: "flagged" })
+      .eq("order_number", orderNumber);
     return "needs_resolution";
   }
-  await sb.from("payments").update({ resolution_status: "none" }).eq("order_number", orderNumber).eq("resolution_status", "flagged");
-  // Cancel any pending renewal reminder for the student's previous package.
-  await sb.from("notifications").update({ status: "cancelled", error: "renewed" })
-    .eq("type", "renewal").eq("student_id", b.student_id).in("status", ["scheduled", "failed"]);
-  try { await fulfil(b.id, deadline); } catch (e) { console.error("fulfil after confirm", errMsg(e)); }
+  await sb
+    .from("payments")
+    .update({ resolution_status: "none" })
+    .eq("order_number", orderNumber)
+    .eq("resolution_status", "flagged");
+  try {
+    await fulfil(b.id, deadline);
+  } catch (e) {
+    console.error("fulfil after confirm", errMsg(e));
+  }
   return "confirmed";
 }
 
 /** Back-compat wrapper used by older callers. */
-export const verifyBookingPayment = (reference: string, source: string) => verifyPayment({ reference, source });
+export const verifyBookingPayment = (reference: string, source: string) =>
+  verifyPayment({ reference, source });
 
 /**
  * BCL payment notification. The payload is only used to find WHICH booking to
@@ -256,15 +602,31 @@ export async function handleBclWebhook(rawBody: string, payload: Record<string, 
   const { createHash } = await import("node:crypto");
   const dedupe = createHash("sha256").update(rawBody).digest("hex");
   const refs = extractReferences(rawBody);
-  const orderNumber = typeof payload["order_number"] === "string" ? (payload["order_number"] as string).slice(0, 100) : undefined;
+  const orderNumber =
+    typeof payload["order_number"] === "string"
+      ? (payload["order_number"] as string).slice(0, 100)
+      : undefined;
 
-  const { data: log, error } = await sb.from("webhook_logs").insert({
-    source: "bcl", event_type: "payment_notification", order_number: orderNumber ?? null,
-    booking_reference: refs[0] ?? null, status: "received", payload: payload as any, dedupe_key: dedupe,
-  }).select("id").single();
+  const { data: log, error } = await sb
+    .from("webhook_logs")
+    .insert({
+      source: "bcl",
+      event_type: "payment_notification",
+      order_number: orderNumber ?? null,
+      booking_reference: refs[0] ?? null,
+      status: "received",
+      payload: payload as any,
+      dedupe_key: dedupe,
+    })
+    .select("id")
+    .single();
   if (error) {
     if ((error as any).code !== "23505") throw error;
-    const { data: prev } = await sb.from("webhook_logs").select("id, status").eq("dedupe_key", dedupe).single();
+    const { data: prev } = await sb
+      .from("webhook_logs")
+      .select("id, status")
+      .eq("dedupe_key", dedupe)
+      .single();
     if (prev?.status === "processed") return { status: "duplicate" };
     return processWebhook(prev!.id, refs, orderNumber);
   }
@@ -274,7 +636,10 @@ export async function handleBclWebhook(rawBody: string, payload: Record<string, 
 async function processWebhook(logId: string, refs: string[], orderNumber?: string) {
   const sb = await db();
   if (!refs.length) {
-    await sb.from("webhook_logs").update({ status: "unmatched", error: "No booking reference found in notification" }).eq("id", logId);
+    await sb
+      .from("webhook_logs")
+      .update({ status: "unmatched", error: "No booking reference found in notification" })
+      .eq("id", logId);
     return { status: "unmatched" };
   }
   const results: Record<string, string> = {};
@@ -282,217 +647,556 @@ async function processWebhook(logId: string, refs: string[], orderNumber?: strin
     for (const ref of refs.slice(0, 3)) {
       let st = "pending";
       if (orderNumber && orderNumber !== ref) {
-        try { st = await verifyPayment({ reference: ref, orderNumber, source: "webhook", deadline: Date.now() + 6000 }); } catch (e) { st = `error: ${errMsg(e)}`; }
+        try {
+          st = await verifyPayment({
+            reference: ref,
+            orderNumber,
+            source: "webhook",
+            deadline: Date.now() + 6000,
+          });
+        } catch (e) {
+          st = `error: ${errMsg(e)}`;
+        }
       }
-      if (!["confirmed", "needs_resolution"].includes(st)) st = await verifyPayment({ reference: ref, source: "webhook", deadline: Date.now() + 6000 });
+      if (!["confirmed", "needs_resolution"].includes(st))
+        st = await verifyPayment({
+          reference: ref,
+          source: "webhook",
+          deadline: Date.now() + 6000,
+        });
       results[ref] = st;
     }
-    const final = Object.values(results).some((s) => s === "confirmed") ? "processed"
-      : Object.values(results).some((s) => s === "needs_resolution") ? "needs_resolution"
-      : Object.values(results).every((s) => s === "unmatched") ? "unmatched" : "pending_payment";
-    await sb.from("webhook_logs").update({ status: final, error: final === "processed" ? null : JSON.stringify(results).slice(0, 1000) }).eq("id", logId);
+    const final = Object.values(results).some((s) => s === "confirmed")
+      ? "processed"
+      : Object.values(results).some((s) => s === "needs_resolution")
+        ? "needs_resolution"
+        : Object.values(results).every((s) => s === "unmatched")
+          ? "unmatched"
+          : "pending_payment";
+    await sb
+      .from("webhook_logs")
+      .update({
+        status: final,
+        error: final === "processed" ? null : JSON.stringify(results).slice(0, 1000),
+      })
+      .eq("id", logId);
     return { status: final };
   } catch (e) {
-    await sb.from("webhook_logs").update({ status: "error", error: errMsg(e) }).eq("id", logId);
+    await sb
+      .from("webhook_logs")
+      .update({ status: "error", error: errMsg(e) })
+      .eq("id", logId);
     throw e;
   }
 }
 
 // ---------------------------------------------------------------------------
-// 3. Calendar + Meet
+// 3. Calendar + Meet (ONE event and ONE Meet link per month block)
 // ---------------------------------------------------------------------------
-/** Ensure the class has one Calendar event + Meet link. Never duplicates. */
-export async function ensureClassEvent(classId: string) {
+/** Ensure the month block has its Calendar event + Meet link. Never duplicates. */
+export async function ensureBlockEvent(blockId: string) {
   const sb = await db();
-  const { data: c } = await sb.from("class_sessions").select("*").eq("id", classId).single();
-  if (!c) throw new Error("class not found");
+  const { data: c } = await sb
+    .from("class_blocks")
+    .select("*, class_sessions(class_date)")
+    .eq("id", blockId)
+    .single();
+  if (!c) throw new Error("class block not found");
   if (c.calendar_event_id && c.meet_link) return c;
   if (!calendarConfigured()) throw new Error("Google Calendar is not connected");
+  const key = `${c.cohort}-m${c.month_no}`;
+  const dates = ((c.class_sessions ?? []) as any[]).map((s) => s.class_date as string).sort();
   try {
     let id = c.calendar_event_id as string | null;
     let meet: string | null = null;
     if (!id) {
-      // Claim creation so two bookings can't create two events for one Tuesday.
+      // Claim creation so two bookings can't create two events for one month.
       const staleBefore = new Date(Date.now() - 2 * 60e3).toISOString();
-      const { data: claim } = await sb.from("class_sessions").update({ event_status: "creating", event_claimed_at: nowIso() })
-        .eq("id", classId).is("calendar_event_id", null)
-        .or(`event_claimed_at.is.null,event_claimed_at.lt.${staleBefore}`).select("id");
+      // (two plain updates instead of one .or(): PostgREST rejects "or" filters on UPDATE in some versions)
+      const claimPatch = { event_status: "creating", event_claimed_at: nowIso() };
+      let { data: claim } = await sb
+        .from("class_blocks")
+        .update(claimPatch)
+        .eq("id", blockId)
+        .is("calendar_event_id", null)
+        .is("event_claimed_at", null)
+        .select("id");
+      if (!claim?.length) {
+        ({ data: claim } = await sb
+          .from("class_blocks")
+          .update(claimPatch)
+          .eq("id", blockId)
+          .is("calendar_event_id", null)
+          .lt("event_claimed_at", staleBefore)
+          .select("id"));
+      }
       if (!claim?.length) throw new Error("Event is being created by another process; will retry");
-      const existing = await calFindClassEvent(c.class_date);
+      const existing = await calFindBlockEvent(key);
       if (existing) ({ id, meet } = existing);
-      else ({ id, meet } = await calCreateClassEvent(c.class_date));
-      await sb.from("class_sessions").update({ calendar_event_id: id, event_status: meet ? "ready" : "meet_pending" }).eq("id", classId);
+      else ({ id, meet } = await calCreateBlockEvent(key, c.label, dates));
+      await sb
+        .from("class_blocks")
+        .update({ calendar_event_id: id, event_status: meet ? "ready" : "meet_pending" })
+        .eq("id", blockId);
     }
     if (!meet && id) meet = meetFrom(await calGetEvent(id));
     if (!meet) throw new Error("Google has not confirmed the Meet link yet");
-    const { data } = await sb.from("class_sessions").update({ meet_link: meet, event_status: "ready", event_error: null }).eq("id", classId).select("*").single();
+    const { data } = await sb
+      .from("class_blocks")
+      .update({ meet_link: meet, event_status: "ready", event_error: null })
+      .eq("id", blockId)
+      .select("*")
+      .single();
     return data!;
   } catch (e) {
     const msg = errMsg(e);
     if (!msg.includes("another process")) {
-      await sb.from("class_sessions").update({ event_status: "failed", event_error: msg, event_claimed_at: null }).eq("id", classId);
+      await sb
+        .from("class_blocks")
+        .update({ event_status: "failed", event_error: msg, event_claimed_at: null })
+        .eq("id", blockId);
     }
     throw e;
   }
 }
 
-/** After confirmation: events, attendees, then one confirmation email. */
+/** Add the student to a block's Calendar event (once). */
+async function addToBlock(bookingId: string, block: LoadedBlock, email: string) {
+  const sb = await db();
+  const c = await ensureBlockEvent(block.id);
+  if (!block.attendee_added) {
+    await calAddAttendee(c.calendar_event_id, email);
+    await sb
+      .from("booking_blocks")
+      .update({ attendee_added: true })
+      .eq("booking_id", bookingId)
+      .eq("block_id", block.id);
+  }
+  return c.meet_link as string;
+}
+
+/**
+ * After confirmation: the FIRST month's event + attendee, then the confirmation email
+ * (with that month's link). Later months are handled by runMonthEmails, 3 days before they start.
+ */
 export async function fulfil(bookingId: string, deadline = Date.now() + 8000) {
   const sb = await db();
-  const { data: b } = await sb.from("bookings").select("*, students(*), booking_classes(position, attendee_added, class_id, class_sessions(*))").eq("id", bookingId).single();
-  if (!b || b.status !== "confirmed") return;
-  const student = (b as any).students;
-  const rows = ((b as any).booking_classes as any[]).sort((x, y) => x.position - y.position);
-  let calOk = true;
-  const errors: string[] = [];
-  for (const r of rows) {
-    if (!timeLeft(deadline)) { calOk = false; errors.push("time budget reached; will continue"); break; }
-    try {
-      const c = await ensureClassEvent(r.class_id);
-      if (!r.attendee_added) {
-        await calAddAttendee(c.calendar_event_id!, student.email);
-        await sb.from("booking_classes").update({ attendee_added: true }).eq("booking_id", bookingId).eq("class_id", r.class_id);
-      }
-    } catch (e) {
-      calOk = false;
-      errors.push(`${r.class_sessions?.class_date}: ${errMsg(e)}`);
-    }
+  const loaded = await loadBooking(sb, { id: bookingId });
+  if (!loaded || loaded.b.status !== "confirmed") return;
+  const first = loaded.blocks[0];
+  if (!first) return;
+  try {
+    await addToBlock(bookingId, first, loaded.student.email);
+    await sb
+      .from("bookings")
+      .update({ calendar_status: "done", calendar_error: null })
+      .eq("id", bookingId);
+  } catch (e) {
+    await sb
+      .from("bookings")
+      .update({ calendar_status: "failed", calendar_error: errMsg(e) })
+      .eq("id", bookingId);
+    return;
   }
-  await sb.from("bookings").update(calOk ? { calendar_status: "done", calendar_error: null } : { calendar_status: "failed", calendar_error: errors.join(" | ").slice(0, 1000) }).eq("id", bookingId);
-
-  // Email only once all four Meet links exist.
   if (!timeLeft(deadline)) return;
-  const { data: classes } = await sb.from("booking_classes").select("position, class_sessions(class_date, meet_link)").eq("booking_id", bookingId).order("position");
-  const links = (classes ?? []).map((x: any) => x.class_sessions);
-  if (links.length !== 4 || links.some((l: any) => !l.meet_link)) return;
-  await sendConfirmationEmail(bookingId, student, b.reference, links, false);
+  await sendConfirmationEmail(bookingId, false);
 }
 
 // ---------------------------------------------------------------------------
-// 4. Confirmation email
+// 4. Emails
 // ---------------------------------------------------------------------------
-export async function sendConfirmationEmail(
-  bookingId: string, student: { name: string; email: string }, reference: string,
-  links: { class_date: string; meet_link: string }[], force: boolean,
-): Promise<string> {
+const esc = (s: string) =>
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
+
+/** Claim-and-send one logged email. Unique per (booking, type), so never duplicated. */
+async function sendLogged(o: {
+  bookingId: string;
+  type: string;
+  to: string;
+  subject: string;
+  html: string;
+  force?: boolean;
+}): Promise<string> {
   const sb = await db();
   if (!gmailConfigured()) return "not_configured";
-  const { data: ex } = await sb.from("email_logs").select("*").eq("booking_id", bookingId).eq("email_type", "confirmation").maybeSingle();
-  if (ex?.status === "sent" && !force) return "already_sent";
+  const { data: ex } = await sb
+    .from("email_logs")
+    .select("*")
+    .eq("booking_id", o.bookingId)
+    .eq("email_type", o.type)
+    .maybeSingle();
+  if (ex?.status === "sent" && !o.force) return "already_sent";
   if (!ex) {
-    const { error } = await sb.from("email_logs").insert({ booking_id: bookingId, recipient: student.email, email_type: "confirmation", status: "sending", attempts: 1, attempted_at: nowIso() });
+    const { error } = await sb.from("email_logs").insert({
+      booking_id: o.bookingId,
+      recipient: o.to,
+      email_type: o.type,
+      status: "sending",
+      attempts: 1,
+      attempted_at: nowIso(),
+    });
     if (error) return "in_progress"; // another process claimed it
   } else {
     const recent = ex.attempted_at && Date.now() - Date.parse(ex.attempted_at) < 5 * 60e3;
     if (ex.status === "sending" && recent) return "in_progress";
-    if (!force && (ex.attempts ?? 0) >= 5) return "gave_up";
-    const { data: claimed } = await sb.from("email_logs")
-      .update({ status: "sending", error: null, recipient: student.email, attempts: (ex.attempts ?? 0) + 1, attempted_at: nowIso() })
-      .eq("id", ex.id).eq("status", ex.status).eq("attempts", ex.attempts ?? 0).select("id");
+    if (!o.force && (ex.attempts ?? 0) >= 5) return "gave_up";
+    const { data: claimed } = await sb
+      .from("email_logs")
+      .update({
+        status: "sending",
+        error: null,
+        recipient: o.to,
+        attempts: (ex.attempts ?? 0) + 1,
+        attempted_at: nowIso(),
+      })
+      .eq("id", ex.id)
+      .eq("status", ex.status)
+      .eq("attempts", ex.attempts ?? 0)
+      .select("id");
     if (!claimed?.length) return "in_progress";
   }
   try {
-    await gmailSend(student.email, "Your Teacher Sha Speaking Club Booking Is Confirmed!", confirmationHtml(student.name, reference, links));
-    await sb.from("email_logs").update({ status: "sent", sent_at: nowIso() }).eq("booking_id", bookingId).eq("email_type", "confirmation");
+    await gmailSend(o.to, o.subject, o.html);
+    await sb
+      .from("email_logs")
+      .update({ status: "sent", sent_at: nowIso() })
+      .eq("booking_id", o.bookingId)
+      .eq("email_type", o.type);
     return "sent";
   } catch (e) {
-    await sb.from("email_logs").update({ status: "failed", error: errMsg(e) }).eq("booking_id", bookingId).eq("email_type", "confirmation");
+    await sb
+      .from("email_logs")
+      .update({ status: "failed", error: errMsg(e) })
+      .eq("booking_id", o.bookingId)
+      .eq("email_type", o.type);
     return "failed";
   }
+}
+
+async function emailSent(sb: any, bookingId: string, type: string) {
+  const { data } = await sb
+    .from("email_logs")
+    .select("status, attempts")
+    .eq("booking_id", bookingId)
+    .eq("email_type", type)
+    .maybeSingle();
+  return data?.status === "sent" || (data?.attempts ?? 0) >= 5;
+}
+
+const wrap = (
+  inner: string,
+) => `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,sans-serif;color:#222">
+<div style="max-width:560px;margin:0 auto;padding:24px">${inner}
+<p>Jumpa dalam kelas!<br>Teacher Sha</p></div></body></html>`;
+
+const datesList = (dates: string[]) =>
+  `<ul style="padding-left:20px;margin:6px 0">${dates.map((d) => `<li>${esc(fmtEn(d))}, 8–9 PM</li>`).join("")}</ul>`;
+
+const referralNote = (code: string | null) =>
+  code
+    ? `<p style="background:#e4f1d6;padding:12px;border-radius:8px"><b>Share &amp; save:</b> your referral code is <b>${esc(code)}</b>.
+     A friend who books with it gets <b>RM10 off</b>, and you get <b>RM10 credit</b> on your next payment once their payment is confirmed (credit is valid for 1 month).</p>`
+    : "";
+
+export interface ConfirmationData {
+  name: string;
+  reference: string;
+  months: number;
+  paid: number;
+  list_price: number;
+  friend_discount: number;
+  credit_applied: number;
+  blocks: { month: number; label: string; dates: string[] }[];
+  firstLink: string;
+  referralCode: string | null;
+}
+
+export function confirmationHtml(d: ConfirmationData) {
+  const first = d.blocks[0]!;
+  const later = d.blocks.slice(1);
+  const lines = [
+    `<li>Package: ${d.months} month${d.months > 1 ? "s" : ""} (${d.blocks.reduce((n, b) => n + b.dates.length, 0)} classes), ${fmtMoney(d.list_price)}</li>`,
+  ];
+  if (d.friend_discount > 0)
+    lines.push(`<li>Referral discount: −${fmtMoney(d.friend_discount)}</li>`);
+  if (d.credit_applied > 0)
+    lines.push(`<li>Referral credit used: −${fmtMoney(d.credit_applied)}</li>`);
+  lines.push(`<li><b>Paid: ${fmtMoney(d.paid)}</b></li>`);
+  const months = d.blocks
+    .map((b) => `<p style="margin:12px 0 0"><b>${esc(b.label)}</b>${datesList(b.dates)}</p>`)
+    .join("");
+  return wrap(`
+<h1 style="font-size:22px">Your Teacher Sha Speaking Club Booking Is Confirmed! 🍓</h1>
+<p>Hi ${esc(d.name)},</p>
+<p>Your payment was received and verified successfully. Thank you!</p>
+<p><b>Booking reference:</b> ${esc(d.reference)}</p>
+<ul style="padding-left:20px">${lines.join("")}</ul>
+<p style="background:#fff6d6;padding:12px;border-radius:8px"><b>Your ${esc(first.label)} class link (one link for all classes this month):</b><br>
+<a href="${esc(d.firstLink)}">${esc(d.firstLink)}</a></p>
+${later.length ? `<p>${later.map((b) => `Your <b>${esc(b.label)}</b> link will be emailed on <b>${esc(fmtEn(monthLinkDate(b.dates[0]!)))}</b> (3 days before that month starts).`).join("<br>")}</p>` : ""}
+<p><b>Your classes</b> (every class is 8–9 PM Malaysia time, on Google Meet):</p>${months}
+<p><b>Booking policies:</b></p><ul>
+<li>Paid upfront for the months above. There is no automatic subscription.</li>
+<li>Each month has one Google Meet link, used for all classes in that month.</li>
+<li>Missing a class means forfeiting that class. There is no carry-forward, replacement class or refund for student absence.</li>
+<li>Maximum 10 students per class.</li></ul>
+${referralNote(d.referralCode)}`);
+}
+
+export function monthLinkHtml(
+  name: string,
+  block: { label: string; dates: string[] },
+  link: string,
+) {
+  return wrap(`
+<h1 style="font-size:22px">Your ${esc(block.label)} class link 🍓</h1>
+<p>Hi ${esc(name)},</p>
+<p>Here is the Google Meet link for <b>all your ${esc(block.label)} classes</b>:</p>
+<p style="background:#fff6d6;padding:12px;border-radius:8px"><a href="${esc(link)}">${esc(link)}</a></p>
+${datesList(block.dates)}
+<p>You will also see these classes in your Google Calendar. Same link every class this month.</p>`);
+}
+
+export function continueHtml(o: {
+  name: string;
+  doneLabel: string;
+  next: { label: string; dates: string[]; first: string };
+  url: string;
+  price: number;
+  referralCode: string | null;
+}) {
+  return wrap(`
+<h1 style="font-size:22px">Great job finishing ${esc(o.doneLabel)}! 🍓</h1>
+<p>Hi ${esc(o.name)},</p>
+<p>Want to keep speaking English with confidence? Your next month is open for booking:</p>
+<p><b>${esc(o.next.label)}</b> (${fmtMoney(o.price)})</p>${datesList(o.next.dates)}
+<p style="text-align:center;margin:22px 0"><a href="${esc(o.url)}" style="background:#ff8fa8;color:#4a2e36;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:bold">Continue class by purchasing here →</a></p>
+<p style="font-size:13px;color:#555">Booking for ${esc(o.next.label)} closes when the first class starts on ${esc(fmtEn(o.next.first))}, 8 PM.</p>
+${referralNote(o.referralCode)}
+<p style="font-size:12px;color:#777">Don't want these reminders? Just reply STOP.</p>`);
+}
+
+/** Confirmation email (first month's link). */
+export async function sendConfirmationEmail(bookingId: string, force: boolean): Promise<string> {
+  const sb = await db();
+  const loaded = await loadBooking(sb, { id: bookingId });
+  if (!loaded || loaded.b.status !== "confirmed") return "not_confirmed";
+  const first = loaded.blocks[0];
+  if (!first?.meet_link) return "no_link_yet";
+  const { b, student } = loaded;
+  return sendLogged({
+    bookingId,
+    type: "confirmation",
+    to: student.email,
+    force,
+    subject: "Your Teacher Sha Speaking Club Booking Is Confirmed!",
+    html: confirmationHtml({
+      name: student.name,
+      reference: b.reference,
+      months: b.months,
+      paid: Number(b.price),
+      list_price: Number(b.list_price ?? b.price),
+      friend_discount: Number(b.friend_discount),
+      credit_applied: Number(b.credit_applied),
+      blocks: loaded.blocks.map((x) => ({ month: x.month_no, label: x.label, dates: x.dates })),
+      firstLink: first.meet_link,
+      referralCode: student.referral_code,
+    }),
+  });
 }
 
 /** Admin: resend the confirmation email (always to the student on the booking). */
 export async function resendConfirmation(bookingId: string) {
   const sb = await db();
-  const { data: b } = await sb.from("bookings").select("id, reference, status, students(name, email), booking_classes(position, class_sessions(class_date, meet_link))").eq("id", bookingId).single();
-  if (!b || b.status !== "confirmed") throw new Error("Only confirmed bookings can be emailed");
-  const links = ((b as any).booking_classes as any[]).sort((x, y) => x.position - y.position).map((x) => x.class_sessions);
-  if (links.length !== 4 || links.some((l: any) => !l.meet_link)) throw new Error("All four Meet links must exist first (retry calendar)");
+  const loaded = await loadBooking(sb, { id: bookingId });
+  if (!loaded || loaded.b.status !== "confirmed")
+    throw new Error("Only confirmed bookings can be emailed");
+  if (!loaded.blocks[0]?.meet_link)
+    throw new Error("The first month's Meet link doesn't exist yet (retry calendar)");
   if (!gmailConfigured()) throw new Error("Gmail is not connected");
-  const r = await sendConfirmationEmail(b.id, (b as any).students, b.reference, links, true);
+  const r = await sendConfirmationEmail(bookingId, true);
   if (r !== "sent") throw new Error(`Email ${r}`);
   return r;
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+/** Month-link email for months 2 and 3 of a booking (3 days before the month starts). */
+async function sendMonthLink(bookingId: string, blockId: string): Promise<string> {
+  const sb = await db();
+  const loaded = await loadBooking(sb, { id: bookingId });
+  const block = loaded?.blocks.find((x) => x.id === blockId);
+  if (!loaded || !block || loaded.b.status !== "confirmed") return "skipped";
+  const type = `month_link:${block.month_no}`;
+  if (await emailSent(sb, bookingId, type)) return "already_sent";
+  if (!gmailConfigured()) return "not_configured";
+  const link = await addToBlock(bookingId, block, loaded.student.email);
+  return sendLogged({
+    bookingId,
+    type,
+    to: loaded.student.email,
+    subject: `Your ${block.label} class link`,
+    html: monthLinkHtml(loaded.student.name, block, link),
+  });
+}
 
-export function confirmationHtml(name: string, reference: string, links: { class_date: string; meet_link: string }[]) {
-  const items = links.map((l, i) =>
-    `<li style="margin:0 0 12px"><b>Class ${i + 1}: ${fmtEn(l.class_date)}</b> (${fmtMs(l.class_date)})<br>Google Meet: <a href="${esc(l.meet_link)}">${esc(l.meet_link)}</a></li>`).join("");
-  return `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,sans-serif;color:#222">
-<div style="max-width:560px;margin:0 auto;padding:24px">
-<h1 style="font-size:22px">Your Teacher Sha Speaking Club Booking Is Confirmed! 🍓</h1>
-<p>Hi ${esc(name)},</p>
-<p>Your RM49 payment was received and verified successfully. Thank you!</p>
-<p><b>Booking Reference:</b> ${esc(reference)}</p>
-<p><b>Your four classes:</b></p><ol style="padding-left:20px">${items}</ol>
-<p><b>Class time:</b> Every Tuesday, 8 PM–9 PM (Malaysia time), on Google Meet.</p>
-<p style="background:#fff6d6;padding:12px;border-radius:8px"><b>Each Tuesday has its own unique Google Meet link.</b> Please use the correct link for each class. You will also receive Google Calendar invitations.</p>
-<p><b>Booking policies:</b></p><ul>
-<li>RM49 is a one-time payment covering 4 consecutive Tuesday classes. There is no automatic subscription.</li>
-<li>All four dates are reserved together.</li>
-<li>Each Tuesday has a different Google Meet link.</li>
-<li>Missing a class means forfeiting that class. There is no carry-forward, replacement class or refund for student absence.</li>
-<li>A new RM49 payment is required for another 4-class package.</li>
-<li>Maximum 10 students per Tuesday.</li></ul>
-<p>See you in class!<br>Teacher Sha</p></div></body></html>`;
+/** "Continue your class" email after a booking's last month. */
+async function sendContinue(
+  loaded: NonNullable<Awaited<ReturnType<typeof loadBooking>>>,
+  done: BlockInfo,
+  next: BlockInfo,
+  price: number,
+): Promise<string> {
+  const { b, student } = loaded;
+  const url = `${SITE_URL}/?${new URLSearchParams({ m: String(next.month_no), name: student.name, email: student.email })}#daftar`;
+  return sendLogged({
+    bookingId: b.id,
+    type: `continue:${done.month_no}`,
+    to: student.email,
+    subject: "Continue your Speaking Club class with Teacher Sha",
+    html: continueHtml({
+      name: student.name,
+      doneLabel: done.label,
+      next: { label: next.label, dates: next.dates, first: next.dates[0]! },
+      url,
+      price,
+      referralCode: student.referral_code,
+    }),
+  });
+}
+
+/**
+ * Daily 10 AM MYT job:
+ *  1. month-link emails, 3 days before months 2 and 3 start (to students who bought them)
+ *  2. "continue your class" email the morning after a student's last paid month, while the next month is still open
+ * Catches up on missed runs, and never sends once the class/booking has started.
+ */
+export async function runMonthEmails(now = new Date(), budgetMs = 25_000) {
+  const deadline = Date.now() + budgetMs;
+  if (!gmailConfigured()) return { skipped: "Gmail is not connected" };
+  const sb = await db();
+  const blocks = await loadBlocks(sb);
+  const packages = await loadPackages(sb);
+  const oneMonth = packages.find((p) => p.months === 1)?.total ?? 0;
+  const out = { month_links: 0, continue: 0, failed: 0 };
+  const count = (r: string, key: "month_links" | "continue") => {
+    if (r === "sent") out[key]++;
+    else if (r === "failed") out.failed++;
+  };
+
+  for (const blk of blocks) {
+    if (!timeLeft(deadline)) break;
+    const first = blk.dates[0],
+      last = blk.dates[blk.dates.length - 1];
+    if (!first || !last) continue;
+
+    if (blk.month_no >= 2 && monthLinkDue(first, now)) {
+      const { data: rows } = await sb
+        .from("booking_blocks")
+        .select("booking_id, bookings!inner(status)")
+        .eq("block_id", blk.id)
+        .gt("position", 1)
+        .eq("bookings.status", "confirmed");
+      for (const r of rows ?? []) {
+        if (!timeLeft(deadline)) break;
+        try {
+          count(await sendMonthLink(r.booking_id, blk.id), "month_links");
+        } catch (e) {
+          out.failed++;
+          console.error("month link", errMsg(e));
+        }
+      }
+    }
+
+    const next = blocks.find((x) => x.month_no === blk.month_no + 1);
+    const nextFirst = next?.dates[0];
+    if (
+      next &&
+      nextFirst &&
+      continueDue(last, nextFirst, now) &&
+      next.is_open &&
+      next.taken < next.capacity
+    ) {
+      const { data: rows } = await sb
+        .from("booking_blocks")
+        .select("booking_id, bookings!inner(status, student_id)")
+        .eq("block_id", blk.id)
+        .eq("bookings.status", "confirmed");
+      for (const r of rows ?? []) {
+        if (!timeLeft(deadline)) break;
+        try {
+          if (await emailSent(sb, r.booking_id, `continue:${blk.month_no}`)) continue;
+          // Does anything this student paid for (or is paying for) already cover the next month?
+          const { data: cover } = await sb
+            .from("booking_blocks")
+            .select("booking_id, bookings!inner(student_id, status, hold_expires_at)")
+            .eq("block_id", next.id)
+            .eq("bookings.student_id", r.bookings.student_id)
+            .in("bookings.status", ["confirmed", "needs_resolution", "held"]);
+          if (
+            (cover ?? []).some(
+              (c: any) =>
+                c.bookings.status !== "held" || Date.parse(c.bookings.hold_expires_at) > Date.now(),
+            )
+          )
+            continue;
+          const loaded = await loadBooking(sb, { id: r.booking_id });
+          if (!loaded || loaded.student.marketing_opt_out || !loaded.student.active) continue;
+          count(await sendContinue(loaded, blk, next, oneMonth), "continue");
+        } catch (e) {
+          out.failed++;
+          console.error("continue email", errMsg(e));
+        }
+      }
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
 // 5. WhatsApp
 // ---------------------------------------------------------------------------
-/** Tuesday 2 PM: one reminder per confirmed student for today's class. */
+/** Class day, 2 PM MYT: one reminder per confirmed student for today's class (with the month's Meet link). */
 export async function runClassReminders(now = new Date()) {
-  if (!whatsappLive()) return { skipped: "WhatsApp is not live (set WHATSAPP_LIVE=true after testing)" };
+  if (!whatsappLive())
+    return { skipped: "WhatsApp is not live (set WHATSAPP_LIVE=true after testing)" };
   const sb = await db();
   const p = mytParts(now);
-  if (p.dow !== 2 || p.hour < 14 || p.hour >= 20) return { skipped: "outside Tuesday 2–8 PM MYT" };
-  const { data: cls } = await sb.from("class_sessions").select("*").eq("class_date", p.date).maybeSingle();
-  if (!cls) return { sent: 0 };
-  const { data: rows } = await sb.from("booking_classes")
+  if (p.hour < 14 || p.hour >= 20) return { skipped: "outside 2–8 PM MYT" };
+  const { data: cls } = await sb
+    .from("class_sessions")
+    .select("*")
+    .eq("class_date", p.date)
+    .maybeSingle();
+  if (!cls?.block_id) return { sent: 0 };
+  const { data: rows } = await sb
+    .from("booking_blocks")
     .select("booking_id, bookings!inner(id, status, payment_status, student_id, students!inner(*))")
-    .eq("class_id", cls.id).eq("bookings.status", "confirmed").eq("bookings.payment_status", "paid");
+    .eq("block_id", cls.block_id)
+    .eq("bookings.status", "confirmed")
+    .eq("bookings.payment_status", "paid");
   let sent = 0;
-  let meetLink: string | null = cls.meet_link;
+  let meetLink: string | null = null;
   for (const r of rows ?? []) {
-    const b: any = (r as any).bookings, s = b.students;
+    const b: any = r.bookings,
+      s = b.students;
     if (!s.whatsapp_consent || !s.whatsapp || !s.active) continue;
-    const ok = await sendOnce({
-      type: "class_reminder", booking_id: b.id, student_id: s.id, class_date: p.date, whatsapp_number: s.whatsapp,
-      scheduled_for: `${p.date}T14:00:00+08:00`,
-    }, async () => {
-      if (!meetLink) meetLink = (await ensureClassEvent(cls.id)).meet_link;
-      if (!meetLink) throw new Error("Meet link missing for this class");
-      return waSendTemplate(s.whatsapp, TEMPLATE_CLASS(), [s.name, fmtEn(p.date), meetLink]);
-    });
-    if (ok) sent++;
-  }
-  return { sent };
-}
-
-/** Wednesday 10 AM after final class: one reminder for eligible continuing students. */
-export async function runRenewalReminders(now = new Date()) {
-  if (!whatsappLive()) return { skipped: "WhatsApp is not live (set WHATSAPP_LIVE=true after testing)" };
-  const sb = await db();
-  const p = mytParts(now);
-  if (p.dow !== 3 || p.hour !== 10) return { skipped: "outside Wednesday 10 AM MYT" };
-  // The final class was yesterday (start + 21); today is start + 22.
-  const { data: pkgs } = await sb.from("bookings").select("id, start_date, status, payment_status, student_id, students(*)")
-    .eq("status", "confirmed").eq("payment_status", "paid").eq("start_date", addDays(p.date, -22));
-  let sent = 0;
-  for (const pkg of pkgs ?? []) {
-    const s: any = (pkg as any).students;
-    const { data: history } = await sb.from("bookings").select("start_date, status, payment_status").eq("student_id", pkg.student_id)
-      .in("status", ["confirmed", "needs_resolution"]);
-    const elig = renewalEligibility(pkg as any, (history ?? []) as any, now, s);
-    if (!elig.eligible) {
-      if (elig.reason === "renewed") await sb.from("notifications").update({ status: "cancelled", error: "renewed" }).eq("type", "renewal").eq("booking_id", pkg.id).in("status", ["scheduled", "failed"]);
-      continue;
-    }
-    const ok = await sendOnce({
-      type: "renewal", booking_id: pkg.id, student_id: s.id, class_date: addDays(pkg.start_date, 21), whatsapp_number: s.whatsapp,
-      scheduled_for: `${p.date}T10:00:00+08:00`,
-    }, () => waSendTemplate(s.whatsapp, TEMPLATE_RENEWAL(), [s.name, RENEWAL_URL]));
+    const ok = await sendOnce(
+      {
+        type: "class_reminder",
+        booking_id: b.id,
+        student_id: s.id,
+        class_date: p.date,
+        whatsapp_number: s.whatsapp,
+        scheduled_for: `${p.date}T14:00:00+08:00`,
+      },
+      async () => {
+        if (!meetLink) meetLink = (await ensureBlockEvent(cls.block_id)).meet_link;
+        if (!meetLink) throw new Error("Meet link missing for this month");
+        return waSendTemplate(s.whatsapp, TEMPLATE_CLASS(), [s.name, fmtEn(p.date), meetLink]);
+      },
+    );
     if (ok) sent++;
   }
   return { sent };
@@ -502,27 +1206,56 @@ const DONE = ["sent", "delivered", "read", "cancelled", "sending"];
 
 /** Idempotent send: (type, booking, class_date) unique row, retried up to 3 times when failed. */
 export async function sendOnce(
-  row: { type: string; booking_id: string; student_id: string; class_date: string; whatsapp_number: string; scheduled_for: string },
+  row: {
+    type: string;
+    booking_id: string;
+    student_id: string;
+    class_date: string;
+    whatsapp_number: string;
+    scheduled_for: string;
+  },
   send: () => Promise<string | undefined>,
 ): Promise<boolean> {
   const sb = await db();
-  const { data: ex } = await sb.from("notifications").select("*").eq("type", row.type).eq("booking_id", row.booking_id).eq("class_date", row.class_date).maybeSingle();
+  const { data: ex } = await sb
+    .from("notifications")
+    .select("*")
+    .eq("type", row.type)
+    .eq("booking_id", row.booking_id)
+    .eq("class_date", row.class_date)
+    .maybeSingle();
   if (ex && (DONE.includes(ex.status) || ex.attempts >= 3)) return false;
   if (!ex) {
-    const { error } = await sb.from("notifications").insert({ ...row, status: "sending", attempts: 1 });
+    const { error } = await sb
+      .from("notifications")
+      .insert({ ...row, status: "sending", attempts: 1 });
     if (error) return false; // another run claimed it
   } else {
-    const { data: claimed } = await sb.from("notifications").update({ status: "sending", attempts: ex.attempts + 1 }).eq("id", ex.id).eq("status", ex.status).eq("attempts", ex.attempts).select("id");
+    const { data: claimed } = await sb
+      .from("notifications")
+      .update({ status: "sending", attempts: ex.attempts + 1 })
+      .eq("id", ex.id)
+      .eq("status", ex.status)
+      .eq("attempts", ex.attempts)
+      .select("id");
     if (!claimed?.length) return false;
   }
   try {
     const id = await send();
-    await sb.from("notifications").update({ status: "sent", sent_at: nowIso(), provider_message_id: id ?? null, error: null })
-      .eq("type", row.type).eq("booking_id", row.booking_id).eq("class_date", row.class_date);
+    await sb
+      .from("notifications")
+      .update({ status: "sent", sent_at: nowIso(), provider_message_id: id ?? null, error: null })
+      .eq("type", row.type)
+      .eq("booking_id", row.booking_id)
+      .eq("class_date", row.class_date);
     return true;
   } catch (e) {
-    await sb.from("notifications").update({ status: "failed", error: errMsg(e) })
-      .eq("type", row.type).eq("booking_id", row.booking_id).eq("class_date", row.class_date);
+    await sb
+      .from("notifications")
+      .update({ status: "failed", error: errMsg(e) })
+      .eq("type", row.type)
+      .eq("booking_id", row.booking_id)
+      .eq("class_date", row.class_date);
     return false;
   }
 }
@@ -531,27 +1264,45 @@ export async function sendOnce(
 export async function retryNotification(id: string, now = new Date()) {
   if (!whatsappLive()) throw new Error("WhatsApp is not live");
   const sb = await db();
-  const { data: n } = await sb.from("notifications").select("*, students(*), bookings(id, status, payment_status, start_date, student_id)").eq("id", id).single();
+  const { data: n } = await sb
+    .from("notifications")
+    .select("*, students(*), bookings(id, status, payment_status, student_id)")
+    .eq("id", id)
+    .single();
   if (!n) throw new Error("Notification not found");
-  if (n.status !== "failed") throw new Error(`Only failed messages can be retried (status: ${n.status})`);
-  const s: any = (n as any).students, b: any = (n as any).bookings;
-  if (!s?.whatsapp || !s.whatsapp_consent || !s.active) throw new Error("Student has no WhatsApp consent / is inactive");
+  if (n.status !== "failed")
+    throw new Error(`Only failed messages can be retried (status: ${n.status})`);
+  const s: any = n.students,
+    b: any = n.bookings;
+  if (!s?.whatsapp || !s.whatsapp_consent || !s.active)
+    throw new Error("Student has no WhatsApp consent / is inactive");
   if (!b || b.status !== "confirmed") throw new Error("Booking is no longer confirmed");
-  let send: () => Promise<string>;
-  if (n.type === "class_reminder") {
-    const p = mytParts(now);
-    if (n.class_date !== p.date || p.hour >= 20) throw new Error("This class reminder is no longer relevant");
-    const { data: cls } = await sb.from("class_sessions").select("id, meet_link").eq("class_date", n.class_date!).single();
-    const link = cls?.meet_link ?? (cls ? (await ensureClassEvent(cls.id)).meet_link : null);
-    if (!link) throw new Error("Meet link missing");
-    send = () => waSendTemplate(s.whatsapp, TEMPLATE_CLASS(), [s.name, fmtEn(n.class_date!), link]);
-  } else if (n.type === "renewal") {
-    const { data: later } = await sb.from("bookings").select("id").eq("student_id", b.student_id).eq("payment_status", "paid").gt("start_date", b.start_date).limit(1);
-    if (later?.length) throw new Error("Student has already renewed");
-    send = () => waSendTemplate(s.whatsapp, TEMPLATE_RENEWAL(), [s.name, RENEWAL_URL]);
-  } else throw new Error("Unknown notification type");
+  if (n.type !== "class_reminder") throw new Error("Unknown notification type");
+  const p = mytParts(now);
+  if (n.class_date !== p.date || p.hour >= 20)
+    throw new Error("This class reminder is no longer relevant");
+  const { data: cls } = await sb
+    .from("class_sessions")
+    .select("block_id")
+    .eq("class_date", n.class_date!)
+    .single();
+  if (!cls?.block_id) throw new Error("Class not found");
+  const link = (await ensureBlockEvent(cls.block_id)).meet_link;
+  if (!link) throw new Error("Meet link missing");
+  const send = () =>
+    waSendTemplate(s.whatsapp, TEMPLATE_CLASS(), [s.name, fmtEn(n.class_date!), link]);
   await sb.from("notifications").update({ attempts: 0 }).eq("id", id).eq("status", "failed");
-  const ok = await sendOnce({ type: n.type, booking_id: n.booking_id!, student_id: n.student_id!, class_date: n.class_date!, whatsapp_number: s.whatsapp, scheduled_for: n.scheduled_for ?? nowIso() }, send);
+  const ok = await sendOnce(
+    {
+      type: n.type,
+      booking_id: n.booking_id!,
+      student_id: n.student_id!,
+      class_date: n.class_date!,
+      whatsapp_number: s.whatsapp,
+      scheduled_for: n.scheduled_for ?? nowIso(),
+    },
+    send,
+  );
   if (!ok) {
     const { data: after } = await sb.from("notifications").select("error").eq("id", id).single();
     throw new Error(after?.error ?? "Retry failed");
@@ -564,7 +1315,9 @@ export async function handleWhatsappWebhook(rawBody: string, payload: any) {
   const sb = await db();
   const { createHash } = await import("node:crypto");
   const deliveryId = createHash("sha256").update(rawBody).digest("hex");
-  const { error } = await sb.from("whatsapp_webhook_events").insert({ delivery_id: deliveryId, event: "meta", payload });
+  const { error } = await sb
+    .from("whatsapp_webhook_events")
+    .insert({ delivery_id: deliveryId, event: "meta", payload });
   if (error) return { status: "duplicate" };
   const rank: Record<string, number> = { sending: 0, failed: 1, sent: 2, delivered: 3, read: 4 };
   try {
@@ -573,10 +1326,20 @@ export async function handleWhatsappWebhook(rawBody: string, payload: any) {
         const v = ch?.value ?? {};
         for (const st of v.statuses ?? []) {
           if (!st?.id || !st?.status) continue;
-          const { data: n } = await sb.from("notifications").select("id, status").eq("provider_message_id", st.id).maybeSingle();
+          const { data: n } = await sb
+            .from("notifications")
+            .select("id, status")
+            .eq("provider_message_id", st.id)
+            .maybeSingle();
           if (!n) continue;
           if (st.status === "failed") {
-            await sb.from("notifications").update({ status: "failed", error: JSON.stringify(st.errors ?? "delivery failed").slice(0, 1000) }).eq("id", n.id);
+            await sb
+              .from("notifications")
+              .update({
+                status: "failed",
+                error: JSON.stringify(st.errors ?? "delivery failed").slice(0, 1000),
+              })
+              .eq("id", n.id);
           } else if ((rank[st.status] ?? -1) > (rank[n.status] ?? -1)) {
             await sb.from("notifications").update({ status: st.status }).eq("id", n.id);
           }
@@ -584,14 +1347,23 @@ export async function handleWhatsappWebhook(rawBody: string, payload: any) {
         for (const m of v.messages ?? []) {
           const text = String(m?.text?.body ?? m?.button?.text ?? "").trim();
           if (/^(stop|berhenti|unsubscribe)$/i.test(text) && m?.from) {
-            await sb.from("students").update({ whatsapp_consent: false }).eq("whatsapp", `+${String(m.from).replace(/\D/g, "")}`);
+            await sb
+              .from("students")
+              .update({ whatsapp_consent: false })
+              .eq("whatsapp", `+${String(m.from).replace(/\D/g, "")}`);
           }
         }
       }
     }
-    await sb.from("whatsapp_webhook_events").update({ processed_at: nowIso() }).eq("delivery_id", deliveryId);
+    await sb
+      .from("whatsapp_webhook_events")
+      .update({ processed_at: nowIso() })
+      .eq("delivery_id", deliveryId);
   } catch (e) {
-    await sb.from("whatsapp_webhook_events").update({ processing_error: errMsg(e), attempts: 1 }).eq("delivery_id", deliveryId);
+    await sb
+      .from("whatsapp_webhook_events")
+      .update({ processing_error: errMsg(e), attempts: 1 })
+      .eq("delivery_id", deliveryId);
     throw e;
   }
   return { status: "processed" };
@@ -602,28 +1374,70 @@ export async function handleWhatsappWebhook(rawBody: string, payload: any) {
 // ---------------------------------------------------------------------------
 export async function cancelBooking(bookingId: string, reason: string) {
   const sb = await db();
-  const { data: b } = await sb.from("bookings").select("*, students(email), booking_classes(class_id, attendee_added, class_sessions(calendar_event_id))").eq("id", bookingId).single();
-  if (!b) throw new Error("Booking not found");
+  const loaded = await loadBooking(sb, { id: bookingId });
+  if (!loaded) throw new Error("Booking not found");
+  const { b, student, blocks } = loaded;
   if (b.status === "cancelled") return "already_cancelled";
-  const { error } = await sb.from("bookings").update({ status: "cancelled", cancelled_at: nowIso(), hold_expires_at: null, resolution_note: reason || "Cancelled by admin" }).eq("id", bookingId);
+  const { error } = await sb
+    .from("bookings")
+    .update({
+      status: "cancelled",
+      cancelled_at: nowIso(),
+      hold_expires_at: null,
+      resolution_note: reason || "Cancelled by admin",
+    })
+    .eq("id", bookingId);
   if (error) throw error;
-  await sb.from("notifications").update({ status: "cancelled", error: "booking cancelled" }).eq("booking_id", bookingId).in("status", ["scheduled", "failed"]);
+  await sb
+    .from("notifications")
+    .update({ status: "cancelled", error: "booking cancelled" })
+    .eq("booking_id", bookingId)
+    .in("status", ["scheduled", "failed"]);
+  // Referral credit this booking was paying with goes back to the student; credit it earned for the referrer is voided (if unused).
+  await sb
+    .from("student_credits")
+    .update({ reserved_booking_id: null })
+    .eq("reserved_booking_id", bookingId)
+    .is("used_at", null);
+  await sb
+    .from("student_credits")
+    .update({ voided_at: nowIso() })
+    .eq("source_booking_id", bookingId)
+    .is("used_at", null)
+    .is("voided_at", null);
   const problems: string[] = [];
-  for (const r of ((b as any).booking_classes ?? []) as any[]) {
-    const ev = r.class_sessions?.calendar_event_id;
-    if (!r.attendee_added || !ev) continue;
+  for (const blk of blocks) {
+    if (!blk.attendee_added || !blk.calendar_event_id) continue;
     try {
-      await calRemoveAttendee(ev, (b as any).students.email);
-      await sb.from("booking_classes").update({ attendee_added: false }).eq("booking_id", bookingId).eq("class_id", r.class_id);
-    } catch (e) { problems.push(errMsg(e)); }
+      await calRemoveAttendee(blk.calendar_event_id, student.email);
+      await sb
+        .from("booking_blocks")
+        .update({ attendee_added: false })
+        .eq("booking_id", bookingId)
+        .eq("block_id", blk.id);
+    } catch (e) {
+      problems.push(errMsg(e));
+    }
   }
-  if (problems.length) await sb.from("bookings").update({ calendar_error: `Remove from calendar failed: ${problems.join(" | ")}`.slice(0, 1000) }).eq("id", bookingId);
+  if (problems.length)
+    await sb
+      .from("bookings")
+      .update({
+        calendar_error: `Remove from calendar failed: ${problems.join(" | ")}`.slice(0, 1000),
+      })
+      .eq("id", bookingId);
   return problems.length ? "cancelled_calendar_pending" : "cancelled";
 }
 
-export async function setPaymentFlag(orderNumber: string, flag: "flagged" | "resolved" | "none", note?: string) {
+export async function setPaymentFlag(
+  orderNumber: string,
+  flag: "flagged" | "resolved" | "none",
+  note?: string,
+) {
   const sb = await db();
-  const patch: { resolution_status: string; verification_result?: string } = { resolution_status: flag };
+  const patch: { resolution_status: string; verification_result?: string } = {
+    resolution_status: flag,
+  };
   if (note) patch.verification_result = note.slice(0, 500);
   const { error } = await sb.from("payments").update(patch).eq("order_number", orderNumber);
   if (error) throw error;
@@ -647,26 +1461,61 @@ export async function runTick(budgetMs = 20_000) {
   let checked = 0;
   if (bclCanVerify()) {
     const since = new Date(Date.now() - 3 * 864e5).toISOString();
-    const { data: pending, error: pendingError } = await sb.from("bookings").select("reference").in("status", ["held", "expired"])
-      .eq("payment_mode", "link").neq("payment_status", "paid").gte("created_at", since)
-      .order("last_checked_at", { ascending: true, nullsFirst: true }).limit(40);
+    const { data: pending, error: pendingError } = await sb
+      .from("bookings")
+      .select("reference")
+      .in("status", ["held", "expired"])
+      .eq("payment_mode", "link")
+      .neq("payment_status", "paid")
+      .gte("created_at", since)
+      .order("last_checked_at", { ascending: true, nullsFirst: true })
+      .limit(40);
     if (pendingError) throw pendingError;
     for (const b of pending ?? []) {
       if (!timeLeft(deadline - 4000)) break;
-      try { await verifyPayment({ reference: b.reference, source: "poll", deadline }); checked++; } catch (e) { console.error("poll", b.reference, errMsg(e)); }
+      try {
+        await verifyPayment({ reference: b.reference, source: "poll", deadline });
+        checked++;
+      } catch (e) {
+        console.error("poll", b.reference, errMsg(e));
+      }
     }
   }
 
-  // Retry calendar work and missing confirmation emails.
+  // Retry the first-month calendar step and any missing confirmation emails.
   let retried = 0;
-  const { data: retry } = await sb.from("bookings").select("id").eq("status", "confirmed").neq("calendar_status", "done").order("confirmed_at").limit(20);
+  const { data: retry } = await sb
+    .from("bookings")
+    .select("id")
+    .eq("status", "confirmed")
+    .neq("calendar_status", "done")
+    .order("confirmed_at")
+    .limit(20);
   const since = new Date(Date.now() - 21 * 864e5).toISOString();
-  const { data: recent } = await sb.from("bookings").select("id, email_logs(status, attempts)").eq("status", "confirmed").gte("confirmed_at", since).limit(200);
-  const needEmail = (recent ?? []).filter((b: any) => !(b.email_logs ?? []).some((e: any) => e.status === "sent" || (e.attempts ?? 0) >= 5)).map((b: any) => b.id);
-  const ids = [...new Set([...(retry ?? []).map((r) => r.id), ...needEmail])];
+  const { data: recent } = await sb
+    .from("bookings")
+    .select("id, email_logs(status, attempts, email_type)")
+    .eq("status", "confirmed")
+    .gte("confirmed_at", since)
+    .limit(200);
+  const needEmail = (recent ?? [])
+    .filter(
+      (b: any) =>
+        !(b.email_logs ?? []).some(
+          (e: any) =>
+            e.email_type === "confirmation" && (e.status === "sent" || (e.attempts ?? 0) >= 5),
+        ),
+    )
+    .map((b: any) => b.id);
+  const ids = [...new Set([...(retry ?? []).map((r: any) => r.id), ...needEmail])] as string[];
   for (const id of ids) {
     if (!timeLeft(deadline - 3000)) break;
-    try { await fulfil(id, deadline); retried++; } catch (e) { console.error("fulfil", errMsg(e)); }
+    try {
+      await fulfil(id, deadline);
+      retried++;
+    } catch (e) {
+      console.error("fulfil", errMsg(e));
+    }
   }
   return { expired, checked, retried };
 }

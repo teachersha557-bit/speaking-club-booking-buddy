@@ -1,74 +1,71 @@
 import { describe, it, expect } from "vitest";
-import { nextEligibleTuesday, packageDates, isValidStart, renewalEligibility, toE164 } from "./schedule";
+import {
+  addDays,
+  classStart,
+  continueDate,
+  continueDue,
+  dayOfWeek,
+  fmtEn,
+  fmtMoney,
+  fmtMs,
+  monthLinkDate,
+  monthLinkDue,
+  toE164,
+} from "./schedule";
 
 const at = (iso: string) => new Date(iso);
-const student = { active: true, whatsapp_consent: true, whatsapp: "+60123456789" };
-const paid = (start_date: string) => ({ start_date, status: "confirmed", payment_status: "paid" });
 
-describe("schedule rules", () => {
-  it("four consecutive Tuesdays from 10 Nov 2026", () => {
-    expect(packageDates("2026-11-10")).toEqual(["2026-11-10", "2026-11-17", "2026-11-24", "2026-12-01"]);
+describe("cohort calendar (Jan–Mar 2027)", () => {
+  it("5 Jan 2027 is a Tuesday and 27 Mar 2027 is a Saturday", () => {
+    expect(dayOfWeek("2027-01-05")).toBe(2);
+    expect(dayOfWeek("2027-03-27")).toBe(6);
+    expect(fmtEn("2027-03-27")).toBe("Saturday, 27 March 2027");
+    expect(fmtMs("2027-01-05")).toBe("Selasa, 5 Januari 2027");
   });
-  it("Tuesday before 8 PM MYT starts today", () => {
-    expect(nextEligibleTuesday(at("2026-11-10T11:59:00Z"))).toBe("2026-11-10"); // 19:59 MYT
+  it("class starts at 8 PM Malaysia time (12:00 UTC)", () => {
+    expect(classStart("2027-01-05").toISOString()).toBe("2027-01-05T12:00:00.000Z");
   });
-  it("Tuesday at 8 PM MYT moves to next week", () => {
-    expect(nextEligibleTuesday(at("2026-11-10T12:00:00Z"))).toBe("2026-11-17");
+});
+
+describe("month link email (3 days before the month starts)", () => {
+  it("is due 3 days before the first class", () => {
+    expect(monthLinkDate("2027-02-02")).toBe("2027-01-30");
+    expect(monthLinkDate("2027-03-02")).toBe("2027-02-27");
   });
-  it("rejects non-Tuesday and past starts", () => {
-    expect(isValidStart("2026-11-11", at("2026-11-04T00:00:00Z"))).toBe(false);
-    expect(isValidStart("2026-11-03", at("2026-11-04T00:00:00Z"))).toBe(false);
-    expect(isValidStart("2026-11-10", at("2026-11-04T00:00:00Z"))).toBe(true);
+  it("not before 10 AM MYT on that day", () => {
+    expect(monthLinkDue("2027-02-02", at("2027-01-30T01:59:00Z"))).toBe(false); // 9:59 AM MYT
+    expect(monthLinkDue("2027-02-02", at("2027-01-30T02:00:00Z"))).toBe(true); // 10:00 AM MYT
   });
+  it("catches up on a missed day but never after class starts", () => {
+    expect(monthLinkDue("2027-02-02", at("2027-02-01T05:00:00Z"))).toBe(true);
+    expect(monthLinkDue("2027-02-02", at("2027-02-02T11:59:00Z"))).toBe(true); // 7:59 PM MYT
+    expect(monthLinkDue("2027-02-02", at("2027-02-02T12:00:00Z"))).toBe(false); // 8 PM MYT
+  });
+});
+
+describe("continue-your-class email (morning after the last class)", () => {
+  it("January ends Tue 26 Jan, so the email goes Wed 27 Jan 10 AM", () => {
+    expect(continueDate("2027-01-26")).toBe("2027-01-27");
+    expect(continueDue("2027-01-26", "2027-02-02", at("2027-01-27T02:00:00Z"))).toBe(true);
+    expect(continueDue("2027-01-26", "2027-02-02", at("2027-01-26T14:00:00Z"))).toBe(false); // still the same evening
+  });
+  it("stops when the next month's first class starts (booking closes)", () => {
+    expect(continueDue("2027-01-26", "2027-02-02", at("2027-02-02T11:59:00Z"))).toBe(true);
+    expect(continueDue("2027-01-26", "2027-02-02", at("2027-02-02T12:00:00Z"))).toBe(false);
+  });
+  it("February ends Tue 23 Feb; March opens Tue 2 Mar", () => {
+    expect(continueDate("2027-02-23")).toBe("2027-02-24");
+    expect(addDays("2027-02-23", 7)).toBe("2027-03-02");
+  });
+});
+
+describe("helpers", () => {
   it("normalises Malaysian numbers to +60", () => {
     expect(toE164("012-345 6789")).toBe("+60123456789");
+    expect(toE164("abc")).toBeNull();
   });
-});
-
-describe("renewal eligibility", () => {
-  // package starting 10 Nov 2026 has its final class on Tue 1 Dec 2026
-  const pkg = paid("2026-11-10");
-  const at10am = at("2026-12-02T02:00:00Z"); // Wednesday 10 AM MYT
-
-  it("eligible Wednesday at 10 AM after final Tuesday class", () => {
-    expect(renewalEligibility(pkg, [paid("2026-10-13"), pkg], at10am, student).eligible).toBe(true);
-  });
-  it("too early before Wednesday 10 AM", () => {
-    expect(renewalEligibility(pkg, [pkg], at("2026-12-02T01:59:00Z"), student).reason).toBe("before 10 AM");
-  });
-  it("never at night after the class", () => {
-    expect(renewalEligibility(pkg, [pkg], at("2026-12-01T12:30:00Z"), student).eligible).toBe(false);
-  });
-  it("does not revive a missed Wednesday morning reminder", () => {
-    expect(renewalEligibility(pkg, [pkg], at("2026-12-02T03:00:00Z"), student).eligible).toBe(false);
-    expect(renewalEligibility(pkg, [pkg], at("2026-12-09T02:00:00Z"), student).eligible).toBe(false);
-  });
-  it("renewed student gets nothing", () => {
-    expect(renewalEligibility(pkg, [pkg, paid("2026-12-08")], at10am, student).reason).toBe("renewed");
-  });
-  it("gap of one month or more gets nothing", () => {
-    // previous package ended 22 Sep, next started 10 Nov: 49 days - 7 = 42 day gap
-    expect(renewalEligibility(pkg, [paid("2026-09-01"), pkg], at10am, student).eligible).toBe(false);
-  });
-  it("inactive student gets nothing", () => {
-    expect(renewalEligibility(pkg, [pkg], at10am, { ...student, active: false }).reason).toBe("inactive");
-  });
-  it("opted-out students get nothing", () => {
-    expect(renewalEligibility(pkg, [pkg], at10am, { ...student, whatsapp_consent: false }).reason).toBe("no consent");
-  });
-});
-
-import { renewalPreview, renewalSendTime, isCurrentStudent } from "./schedule";
-describe("dashboard helpers", () => {
-  it("renewal send time is Wednesday 10 AM MYT after the final class", () => {
-    expect(renewalSendTime("2026-11-10").toISOString()).toBe("2026-12-02T02:00:00.000Z");
-  });
-  it("preview matches the sender rule", () => {
-    expect(renewalPreview(paid("2026-11-10"), [paid("2026-11-10")], student).eligible).toBe(true);
-    expect(renewalPreview(paid("2026-11-10"), [paid("2026-11-10"), paid("2026-12-08")], student).reason).toBe("renewed");
-  });
-  it("current student within a month of the last class", () => {
-    expect(isCurrentStudent(["2026-10-06"], at("2026-11-05T00:00:00Z"))).toBe(true); // final 27 Oct
-    expect(isCurrentStudent(["2026-09-01"], at("2026-11-05T00:00:00Z"))).toBe(false); // final 22 Sep
+  it("formats money", () => {
+    expect(fmtMoney(107)).toBe("RM107");
+    expect(fmtMoney(97.5)).toBe("RM97.50");
   });
 });

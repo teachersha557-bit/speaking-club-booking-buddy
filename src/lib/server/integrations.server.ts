@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- loosely typed Supabase/Google/BCL payloads */
 // Server-only clients for BCL, Google Calendar, Gmail and WhatsApp.
 // Never import from browser code.
 //
@@ -20,7 +21,9 @@ function env(name: string) {
 async function readJson(res: Response, label: string) {
   const text = await res.text();
   if (!res.ok) {
-    const err = new Error(`${label} ${res.status}: ${text.slice(0, 500)}`) as Error & { status?: number };
+    const err = new Error(`${label} ${res.status}: ${text.slice(0, 500)}`) as Error & {
+      status?: number;
+    };
     err.status = res.status;
     throw err;
   }
@@ -41,7 +44,8 @@ async function gw(connector: string, keyVar: string, path: string, init: Request
 }
 
 // ---------------- Google (OAuth refresh token or Lovable gateway) ----------------
-const googleDirect = () => has("GOOGLE_CLIENT_ID") && has("GOOGLE_CLIENT_SECRET") && has("GOOGLE_REFRESH_TOKEN");
+const googleDirect = () =>
+  has("GOOGLE_CLIENT_ID") && has("GOOGLE_CLIENT_SECRET") && has("GOOGLE_REFRESH_TOKEN");
 let googleToken: { value: string; exp: number } | null = null;
 
 async function googleAccessToken(): Promise<string> {
@@ -79,8 +83,10 @@ async function google(api: "calendar" | "gmail", path: string, init: RequestInit
     : gw("google_mail", "GOOGLE_MAIL_API_KEY", path, init);
 }
 
-export const calendarConfigured = () => googleDirect() || (has("LOVABLE_API_KEY") && has("GOOGLE_CALENDAR_API_KEY"));
-export const gmailConfigured = () => googleDirect() || (has("LOVABLE_API_KEY") && has("GOOGLE_MAIL_API_KEY"));
+export const calendarConfigured = () =>
+  googleDirect() || (has("LOVABLE_API_KEY") && has("GOOGLE_CALENDAR_API_KEY"));
+export const gmailConfigured = () =>
+  googleDirect() || (has("LOVABLE_API_KEY") && has("GOOGLE_MAIL_API_KEY"));
 
 // ---------------- BCL ----------------
 // Endpoints below follow BCL's public API (api.bcl.my/v1). Webhooks from BCL are
@@ -95,7 +101,11 @@ export function bclCanVerify() {
 }
 /** Can create a per-booking payment link whose order number is the booking reference. */
 export function bclCanCreateLinks() {
-  return has("BCL_API_TOKEN") && has("BCL_PORTAL_KEY") && (process.env["BCL_PAYMENT_MODE"] ?? "link") !== "form";
+  return (
+    has("BCL_API_TOKEN") &&
+    has("BCL_PORTAL_KEY") &&
+    (process.env["BCL_PAYMENT_MODE"] ?? "link") !== "form"
+  );
 }
 /** Back-compat name. */
 export const bclConfigured = bclCanVerify;
@@ -107,7 +117,12 @@ export function bclTestMode() {
 }
 
 export async function bclCreatePaymentLink(p: {
-  reference: string; name: string; email: string; phone: string; amount: number;
+  reference: string;
+  name: string;
+  email: string;
+  phone: string;
+  amount: number;
+  description?: string;
 }): Promise<string> {
   const res = await fetch(`${BCL}/payment-link`, {
     method: "POST",
@@ -125,7 +140,9 @@ export async function bclCreatePaymentLink(p: {
       payer_telephone_number: p.phone,
       portal_key: env("BCL_PORTAL_KEY"),
       let_user_choose_payment: true,
-      remarks: `Teacher Sha Speaking Club 4 kelas ${p.reference}`,
+      remarks: `Teacher Sha Speaking Club ${p.description ?? ""} ${p.reference}`
+        .replace(/\s+/g, " ")
+        .trim(),
     }),
   });
   const j = await readJson(res, "BCL payment link");
@@ -149,29 +166,70 @@ export interface BclVerified {
 
 /** Look up one transaction directly with BCL (never trust webhooks/redirects). */
 export async function bclGetTransaction(orderNumber: string): Promise<BclVerified> {
-  const path = bclTestMode() ? `/transaction/${encodeURIComponent(orderNumber)}` : `/transactions/${encodeURIComponent(orderNumber)}`;
+  const path = bclTestMode()
+    ? `/transaction/${encodeURIComponent(orderNumber)}`
+    : `/transactions/${encodeURIComponent(orderNumber)}`;
   const res = await fetch(`${BCL}${path}`, {
-    headers: { Authorization: `Bearer ${env("BCL_API_TOKEN")}`, Accept: "application/json", "User-Agent": UA },
+    headers: {
+      Authorization: `Bearer ${env("BCL_API_TOKEN")}`,
+      Accept: "application/json",
+      "User-Agent": UA,
+    },
   });
-  const empty = { found: false, orderNumber, isPaid: false, status: null, currency: null, amount: null, subtotal: null, payerEmail: null, statusDescription: null };
+  const empty = {
+    found: false,
+    orderNumber,
+    isPaid: false,
+    status: null,
+    currency: null,
+    amount: null,
+    subtotal: null,
+    payerEmail: null,
+    statusDescription: null,
+  };
   if (res.status === 404) return { ...empty, raw: null };
   const j = (await readJson(res, "BCL lookup"))?.data ?? {};
   if (j.main_data) {
     const m = j.main_data;
     return {
-      found: true, orderNumber: m.order_number, isPaid: !!m.is_paid, status: m.status ?? null,
-      currency: m.currency ?? null, amount: Number(m.amount), subtotal: Number(m.subtotal_amount),
-      payerEmail: m.payer_email ?? null, statusDescription: m.status_description ?? null,
-      raw: { order_number: m.order_number, status: m.status, is_paid: m.is_paid, amount: m.amount, subtotal: m.subtotal_amount, currency: m.currency, bayarcash_transaction_id: m.bayarcash_transaction_id },
+      found: true,
+      orderNumber: m.order_number,
+      isPaid: !!m.is_paid,
+      status: m.status ?? null,
+      currency: m.currency ?? null,
+      amount: Number(m.amount),
+      subtotal: Number(m.subtotal_amount),
+      payerEmail: m.payer_email ?? null,
+      statusDescription: m.status_description ?? null,
+      raw: {
+        order_number: m.order_number,
+        status: m.status,
+        is_paid: m.is_paid,
+        amount: m.amount,
+        subtotal: m.subtotal_amount,
+        currency: m.currency,
+        bayarcash_transaction_id: m.bayarcash_transaction_id,
+      },
     };
   }
   const t = j.transaction ?? {};
   // test-mode payment-link lookup: amounts only, currency is always MYR for payment links
   return {
-    found: !!t.order_number, orderNumber: t.order_number, isPaid: t.status === 3 || /success|paid/i.test(j.payment_status ?? ""),
-    status: t.status ?? null, currency: "MYR", amount: Number(t.amount), subtotal: Number(t.amount),
-    payerEmail: t.payer_email ?? null, statusDescription: j.payment_status ?? null,
-    raw: { order_number: t.order_number, status: t.status, amount: t.amount, payment_status: j.payment_status },
+    found: !!t.order_number,
+    orderNumber: t.order_number,
+    isPaid: t.status === 3 || /success|paid/i.test(j.payment_status ?? ""),
+    status: t.status ?? null,
+    currency: "MYR",
+    amount: Number(t.amount),
+    subtotal: Number(t.amount),
+    payerEmail: t.payer_email ?? null,
+    statusDescription: j.payment_status ?? null,
+    raw: {
+      order_number: t.order_number,
+      status: t.status,
+      amount: t.amount,
+      payment_status: j.payment_status,
+    },
   };
 }
 
@@ -179,31 +237,53 @@ export async function bclGetTransaction(orderNumber: string): Promise<BclVerifie
 const calId = () => encodeURIComponent(process.env["GOOGLE_CALENDAR_ID"] || "primary");
 const CAL = () => `/calendar/v3/calendars/${calId()}/events`;
 
-export async function calCreateClassEvent(date: string) {
+/**
+ * One recurring Calendar event per MONTH block (all of the month's classes share ONE Meet link).
+ * `dates` are the class dates (YYYY-MM-DD); the first is the event itself and the rest are
+ * added as RDATEs, so a non-Tuesday class (e.g. Saturday 27 Mar) works too.
+ */
+export async function calCreateBlockEvent(blockKey: string, label: string, dates: string[]) {
+  const [first, ...rest] = dates;
+  if (!first) throw new Error("Block has no class dates");
+  const compact = (d: string) => `${d.replace(/-/g, "")}T200000`;
   const ev = await google("calendar", `${CAL()}?conferenceDataVersion=1&sendUpdates=none`, {
     method: "POST",
     body: JSON.stringify({
-      summary: "Teacher Sha Speaking Club",
-      description: "Kelas English speaking, 8:00–9:00 PM waktu Malaysia. Each Tuesday has its own Google Meet link.",
-      start: { dateTime: `${date}T20:00:00+08:00`, timeZone: "Asia/Kuala_Lumpur" },
-      end: { dateTime: `${date}T21:00:00+08:00`, timeZone: "Asia/Kuala_Lumpur" },
+      summary: `Teacher Sha Speaking Club (${label})`,
+      description:
+        "Kelas Speaking Hebat, 8:00–9:00 PM waktu Malaysia. One Google Meet link for all classes this month.",
+      start: { dateTime: `${first}T20:00:00+08:00`, timeZone: "Asia/Kuala_Lumpur" },
+      end: { dateTime: `${first}T21:00:00+08:00`, timeZone: "Asia/Kuala_Lumpur" },
+      ...(rest.length
+        ? { recurrence: [`RDATE;TZID=Asia/Kuala_Lumpur:${rest.map(compact).join(",")}`] }
+        : {}),
       guestsCanSeeOtherGuests: false,
       guestsCanInviteOthers: false,
-      extendedProperties: { private: { tscClassDate: date } },
-      conferenceData: { createRequest: { requestId: `tsc-${date}`, conferenceSolutionKey: { type: "hangoutsMeet" } } },
+      extendedProperties: { private: { tscBlock: blockKey } },
+      conferenceData: {
+        createRequest: {
+          requestId: `tsc-${blockKey}`,
+          conferenceSolutionKey: { type: "hangoutsMeet" },
+        },
+      },
     }),
   });
-  return { id: ev.id as string, meet: meetFrom(ev), confStatus: ev.conferenceData?.createRequest?.status?.statusCode };
+  return {
+    id: ev.id as string,
+    meet: meetFrom(ev),
+    confStatus: ev.conferenceData?.createRequest?.status?.statusCode,
+  };
 }
-
-/** Find an existing event for a class date (prevents duplicates if our DB write failed). */
-export async function calFindClassEvent(date: string) {
-  const q = new URLSearchParams({ privateExtendedProperty: `tscClassDate=${date}`, singleEvents: "true" });
+/** Find an already-created block event (protects against duplicates after a crash). */
+export async function calFindBlockEvent(blockKey: string) {
+  const q = new URLSearchParams({
+    privateExtendedProperty: `tscBlock=${blockKey}`,
+    singleEvents: "false",
+  });
   const r = await google("calendar", `${CAL()}?${q}`);
   const ev = (r.items ?? []).find((e: any) => e.status !== "cancelled");
   return ev ? { id: ev.id as string, meet: meetFrom(ev) } : null;
 }
-
 export async function calGetEvent(id: string) {
   return google("calendar", `${CAL()}/${encodeURIComponent(id)}`);
 }
@@ -218,11 +298,15 @@ export async function calAddAttendee(id: string, email: string) {
     const attendees: { email: string }[] = ev.attendees ?? [];
     if (attendees.some((a) => a.email?.toLowerCase() === email.toLowerCase())) return "exists";
     try {
-      await google("calendar", `${CAL()}/${encodeURIComponent(id)}?sendUpdates=all&conferenceDataVersion=1`, {
-        method: "PATCH",
-        headers: ev.etag ? { "If-Match": ev.etag } : {},
-        body: JSON.stringify({ attendees: [...attendees, { email }] }),
-      });
+      await google(
+        "calendar",
+        `${CAL()}/${encodeURIComponent(id)}?sendUpdates=all&conferenceDataVersion=1`,
+        {
+          method: "PATCH",
+          headers: ev.etag ? { "If-Match": ev.etag } : {},
+          body: JSON.stringify({ attendees: [...attendees, { email }] }),
+        },
+      );
       return "added";
     } catch (e: any) {
       if (e?.status !== 412) throw e; // 412 = someone else changed the event; re-read and retry
@@ -252,11 +336,17 @@ export async function calRemoveAttendee(id: string, email: string) {
 }
 
 export function meetFrom(ev: any): string | null {
-  return ev?.hangoutLink ?? ev?.conferenceData?.entryPoints?.find((e: any) => e.entryPointType === "video")?.uri ?? null;
+  return (
+    ev?.hangoutLink ??
+    ev?.conferenceData?.entryPoints?.find((e: any) => e.entryPointType === "video")?.uri ??
+    null
+  );
 }
 
 // ---------------- Gmail ----------------
-const b64 = (s: string) => btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(""));
+const b64 = (s: string) =>
+  btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(""));
+// eslint-disable-next-line no-control-regex
 const hdr = (v: string) => (/^[\x00-\x7F]*$/.test(v) ? v : `=?UTF-8?B?${b64(v)}?=`);
 
 export async function gmailSend(to: string, subject: string, html: string) {
@@ -281,14 +371,20 @@ export async function gmailSend(to: string, subject: string, html: string) {
 
 // ---------------- WhatsApp (Meta Cloud API or Lovable gateway) ----------------
 const waDirect = () => has("WHATSAPP_ACCESS_TOKEN") && has("WHATSAPP_PHONE_NUMBER_ID");
-export const whatsappConfigured = () => waDirect() || (has("LOVABLE_API_KEY") && has("WHATSAPP_API_KEY"));
+export const whatsappConfigured = () =>
+  waDirect() || (has("LOVABLE_API_KEY") && has("WHATSAPP_API_KEY"));
 /** Sends only happen after Teacher Sha switches WHATSAPP_LIVE=true (after templates are approved and tested). */
-export const whatsappLive = () => whatsappConfigured() && (process.env["WHATSAPP_LIVE"] ?? "").toLowerCase() === "true";
+export const whatsappLive = () =>
+  whatsappConfigured() && (process.env["WHATSAPP_LIVE"] ?? "").toLowerCase() === "true";
 
 export const TEMPLATE_CLASS = () => process.env["WHATSAPP_TEMPLATE_CLASS"] || "class_reminder";
-export const TEMPLATE_RENEWAL = () => process.env["WHATSAPP_TEMPLATE_RENEWAL"] || "renewal_reminder";
 
-export async function waSendTemplate(toE164: string, name: string, params: string[], lang = process.env["WHATSAPP_TEMPLATE_LANG"] || "en") {
+export async function waSendTemplate(
+  toE164: string,
+  name: string,
+  params: string[],
+  lang = process.env["WHATSAPP_TEMPLATE_LANG"] || "en",
+) {
   const body = JSON.stringify({
     messaging_product: "whatsapp",
     to: toE164.replace(/^\+/, ""),
@@ -302,11 +398,17 @@ export async function waSendTemplate(toE164: string, name: string, params: strin
   let r: any;
   if (waDirect()) {
     const version = process.env["WHATSAPP_GRAPH_VERSION"] || "v23.0";
-    const res = await fetch(`https://graph.facebook.com/${version}/${env("WHATSAPP_PHONE_NUMBER_ID")}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env("WHATSAPP_ACCESS_TOKEN")}`, "Content-Type": "application/json" },
-      body,
-    });
+    const res = await fetch(
+      `https://graph.facebook.com/${version}/${env("WHATSAPP_PHONE_NUMBER_ID")}/messages`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env("WHATSAPP_ACCESS_TOKEN")}`,
+          "Content-Type": "application/json",
+        },
+        body,
+      },
+    );
     r = await readJson(res, "WhatsApp");
   } else {
     r = await gw("whatsapp", "WHATSAPP_API_KEY", "/messages", { method: "POST", body });
@@ -317,7 +419,10 @@ export async function waSendTemplate(toE164: string, name: string, params: strin
 }
 
 /** Verifies Meta's X-Hub-Signature-256 header for WhatsApp webhooks. */
-export async function verifyMetaSignature(rawBody: string, header: string | null): Promise<boolean> {
+export async function verifyMetaSignature(
+  rawBody: string,
+  header: string | null,
+): Promise<boolean> {
   const secret = process.env["WHATSAPP_APP_SECRET"];
   if (!secret || !header?.startsWith("sha256=")) return false;
   const { createHmac, timingSafeEqual } = await import("node:crypto");

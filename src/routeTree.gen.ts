@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as ApiPublicAvailabilityRouteImport } from './routes/api/public/availability'
+import { Route as ApiPublicReferralRouteImport } from './routes/api/public/referral'
 import { Route as ApiPublicBclWebhookRouteImport } from './routes/api/public/bcl/webhook'
 import { Route as ApiPublicBookingsIndexRouteImport } from './routes/api/public/bookings/index'
 import { Route as ApiPublicBookingsReferenceRouteImport } from './routes/api/public/bookings/$reference'
@@ -42,6 +43,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
 const ApiPublicAvailabilityRoute = ApiPublicAvailabilityRouteImport.update({
   id: '/api/public/availability',
   path: '/api/public/availability',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicReferralRoute = ApiPublicReferralRouteImport.update({
+  id: '/api/public/referral',
+  path: '/api/public/referral',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicBclWebhookRoute = ApiPublicBclWebhookRouteImport.update({
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/api/public/availability': typeof ApiPublicAvailabilityRoute
+  '/api/public/referral': typeof ApiPublicReferralRoute
   '/api/public/bcl/webhook': typeof ApiPublicBclWebhookRoute
   '/api/public/bookings/$reference': typeof ApiPublicBookingsReferenceRoute
   '/api/public/jobs/automation': typeof ApiPublicJobsAutomationRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/api/public/availability': typeof ApiPublicAvailabilityRoute
+  '/api/public/referral': typeof ApiPublicReferralRoute
   '/api/public/bcl/webhook': typeof ApiPublicBclWebhookRoute
   '/api/public/bookings/$reference': typeof ApiPublicBookingsReferenceRoute
   '/api/public/jobs/automation': typeof ApiPublicJobsAutomationRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/api/public/availability': typeof ApiPublicAvailabilityRoute
+  '/api/public/referral': typeof ApiPublicReferralRoute
   '/api/public/bcl/webhook': typeof ApiPublicBclWebhookRoute
   '/api/public/bookings/$reference': typeof ApiPublicBookingsReferenceRoute
   '/api/public/jobs/automation': typeof ApiPublicJobsAutomationRoute
@@ -114,6 +123,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/api/public/availability'
+    | '/api/public/referral'
     | '/api/public/bcl/webhook'
     | '/api/public/bookings/$reference'
     | '/api/public/jobs/automation'
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/api/public/availability'
+    | '/api/public/referral'
     | '/api/public/bcl/webhook'
     | '/api/public/bookings/$reference'
     | '/api/public/jobs/automation'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/admin'
     | '/api/public/availability'
+    | '/api/public/referral'
     | '/api/public/bcl/webhook'
     | '/api/public/bookings/$reference'
     | '/api/public/jobs/automation'
@@ -149,6 +161,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiPublicAvailabilityRoute: typeof ApiPublicAvailabilityRoute
+  ApiPublicReferralRoute: typeof ApiPublicReferralRoute
   ApiPublicBclWebhookRoute: typeof ApiPublicBclWebhookRoute
   ApiPublicBookingsReferenceRoute: typeof ApiPublicBookingsReferenceRoute
   ApiPublicJobsAutomationRoute: typeof ApiPublicJobsAutomationRoute
@@ -191,6 +204,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/availability'
       fullPath: '/api/public/availability'
       preLoaderRoute: typeof ApiPublicAvailabilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/referral': {
+      id: '/api/public/referral'
+      path: '/api/public/referral'
+      fullPath: '/api/public/referral'
+      preLoaderRoute: typeof ApiPublicReferralRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/bcl/webhook': {
@@ -247,6 +267,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiPublicAvailabilityRoute: ApiPublicAvailabilityRoute,
+  ApiPublicReferralRoute: ApiPublicReferralRoute,
   ApiPublicBclWebhookRoute: ApiPublicBclWebhookRoute,
   ApiPublicBookingsReferenceRoute: ApiPublicBookingsReferenceRoute,
   ApiPublicJobsAutomationRoute: ApiPublicJobsAutomationRoute,

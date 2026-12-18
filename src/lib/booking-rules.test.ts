@@ -1,22 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { REF_RE, bookingInput, extractReferences, generateReference, normaliseDate } from "./booking-rules";
+import {
+  REF_RE,
+  bookingInput,
+  extractReferences,
+  generateReference,
+  normaliseDate,
+} from "./booking-rules";
 
 describe("booking references", () => {
   it("generates TSC-XXXXXX references", () => {
     for (let i = 0; i < 200; i++) expect(generateReference()).toMatch(REF_RE);
   });
   it("finds references anywhere in a webhook body, de-duplicated and upper-cased", () => {
-    expect(extractReferences('{"remarks":"tsc-a48d85 paid","ref":"TSC-A48D85","x":"TSC-ZZZZZZ9"}')).toEqual(["TSC-A48D85"]);
+    expect(
+      extractReferences('{"remarks":"tsc-a48d85 paid","ref":"TSC-A48D85","x":"TSC-ZZZZZZ9"}'),
+    ).toEqual(["TSC-A48D85"]);
     expect(extractReferences("order_number=TSC-B2C3D4&status=3")).toEqual(["TSC-B2C3D4"]);
     expect(extractReferences("nothing here")).toEqual([]);
   });
 });
 
 describe("booking input", () => {
-  const ok = { name: "Aisyah", email: " Aisyah@Gmail.com ", whatsapp: "012-345 6789", start: "20261110" };
+  const ok = {
+    name: "Aisyah",
+    email: " Aisyah@Gmail.com ",
+    whatsapp: "012-345 6789",
+    start: "20270105",
+    months: 1,
+  };
   it("normalises email, phone and the compact start date from the booking URL", () => {
     const r = bookingInput.parse({ ...ok, whatsapp_consent: "on" });
-    expect(r).toMatchObject({ email: "aisyah@gmail.com", whatsapp: "+60123456789", start: "2026-11-10", whatsapp_consent: true });
+    expect(r).toMatchObject({
+      email: "aisyah@gmail.com",
+      whatsapp: "+60123456789",
+      start: "2027-01-05",
+      whatsapp_consent: true,
+      months: 1,
+    });
   });
   it("consent defaults to false", () => {
     expect(bookingInput.parse(ok).whatsapp_consent).toBe(false);
@@ -25,7 +45,19 @@ describe("booking input", () => {
     expect(bookingInput.safeParse({ ...ok, whatsapp: "abc" }).success).toBe(false);
     expect(bookingInput.safeParse({ ...ok, email: "nope" }).success).toBe(false);
     expect(bookingInput.safeParse({ ...ok, start: "10/11/2026" }).success).toBe(false);
-    expect(normaliseDate("2026-11-10")).toBe("2026-11-10");
+    expect(normaliseDate("2027-01-05")).toBe("2027-01-05");
+  });
+  it("only accepts 1, 2 or 3 months", () => {
+    expect(bookingInput.parse({ ...ok, months: "3" }).months).toBe(3);
+    for (const bad of [0, 4, "x", undefined])
+      expect(bookingInput.safeParse({ ...ok, months: bad }).success).toBe(false);
+  });
+  it("referral code is optional, upper-cased and validated", () => {
+    expect(bookingInput.parse({ ...ok, referral_code: " sha-4f7kq " }).referral_code).toBe(
+      "SHA-4F7KQ",
+    );
+    expect(bookingInput.parse({ ...ok, referral_code: "" }).referral_code).toBeUndefined();
+    expect(bookingInput.safeParse({ ...ok, referral_code: "HELLO" }).success).toBe(false);
   });
   it("accepts the site's own reference and rejects malformed ones", () => {
     expect(bookingInput.parse({ ...ok, reference: "tsc-a48d85" }).reference).toBe("TSC-A48D85");

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kelas Speaking Hebat | Teacher Sha</title>
+<meta name="description" content="Kelas speaking English online, setiap Selasa 8-9 malam, kumpulan kecil bawah 10 orang. 12 kelas dalam 3 bulan. Bermula 5 Januari 2027.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#4A2E36;--sky:#FFE3EA;--matcha:#E4F1D6;--matcha2:#D3E8C0;--paper:#FFF9F7;--sun:#FF8FA8;--sun-d:#E8708C;--ok:#5E9248;--line:#F6D3DB;--mute:#7A5E66}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:400 17px/1.6 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+h1,h2,h3{font-family:'Bricolage Grotesque',Georgia,serif;line-height:1.12;margin:0 0 .5em}
+h1{font-size:clamp(2rem,5.6vw,3.3rem);font-weight:700;max-width:18ch}
+h2{font-size:clamp(1.6rem,4vw,2.2rem);font-weight:700}
+h3{font-size:1.15rem;font-weight:600}
+p{margin:0 0 1em}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+section{padding:56px 0}
+.btn{display:inline-block;background:var(--sun);color:var(--ink);font-weight:700;border:0;border-radius:999px;padding:14px 28px;box-shadow:0 4px 0 var(--sun-d);transition:transform .1s;font-size:1rem;text-decoration:none;cursor:pointer;font-family:inherit}
+.btn:hover{transform:translateY(2px);box-shadow:0 2px 0 var(--sun-d)}
+.btn:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.btn.alt{background:#fff;color:var(--ink);border:2px solid var(--sun);box-shadow:none}
+.btn[disabled]{opacity:.6;cursor:wait}
+header{padding:16px 0}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header .btn{padding:10px 18px;box-shadow:0 3px 0 var(--sun-d);font-size:.9rem;text-align:center}
+.brand{font:700 1.15rem 'Bricolage Grotesque',Georgia,serif}
+.hero{background:var(--sky);padding:48px 0 72px;border-radius:0 0 48px 48px}
+.hero .wrap{display:grid;gap:32px;grid-template-columns:1.3fr 1fr;align-items:center}
+.hero p.lead{font-size:1.15rem;color:var(--mute);max-width:46ch}
+.cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+.side img{display:block;width:100%;height:auto;border-radius:32px;margin-bottom:20px;box-shadow:0 8px 0 var(--matcha2)}
+.next{background:#fff;border-radius:32px 32px 32px 8px;padding:26px;box-shadow:0 8px 0 var(--matcha2)}
+.next small{color:var(--mute);display:block}
+.next .date{font:700 1.7rem/1.2 'Bricolage Grotesque',Georgia,serif;margin:6px 0 10px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));border:2px solid var(--line);border-radius:28px;overflow:hidden;background:#fff}
+.facts div{padding:18px 20px;border-right:2px solid var(--line);border-bottom:2px solid var(--line);margin:-1px -1px 0 0}
+.facts b{display:block;font-size:.9rem;color:var(--mute);font-weight:500}
+.cols{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.cols p{color:var(--mute)}
+ul.tick{list-style:none;padding:0;margin:0}
+ul.tick li{padding:8px 0 8px 34px;position:relative}
+ul.tick li:before{content:"✓";position:absolute;left:0;top:8px;width:24px;height:24px;border-radius:50%;background:var(--ok);color:#fff;text-align:center;font-size:.85rem;line-height:24px}
+.band{background:var(--matcha)}
+.two{display:grid;gap:40px;grid-template-columns:1fr 1fr;align-items:start}
+blockquote{margin:0 0 20px;padding-left:18px;border-left:5px solid var(--sun);font:600 1.3rem/1.4 'Bricolage Grotesque',Georgia,serif}
+#feedback .shots{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+#feedback img{width:100%;border-radius:22px;border:1px solid var(--line)}
+.book{background:var(--matcha2);color:var(--ink);border-radius:48px 48px 0 0}
+.book h2{color:var(--ink)}
+.panel{background:#fff;color:var(--ink);border-radius:32px;padding:30px;max-width:620px;box-shadow:0 12px 30px rgba(74,46,54,.12)}
+.price{font:700 2.4rem 'Bricolage Grotesque',Georgia,serif}
+label{display:block;font-weight:700;margin:16px 0 6px}
+input[type=text],input[type=email],input[type=tel]{width:100%;font:inherit;padding:13px 14px;border:2px solid var(--line);border-radius:16px;color:var(--ink);background:#FFFCFB}
+.sched{list-style:none;padding:0;margin:14px 0;border:2px solid var(--line);border-radius:20px;background:#FFFCFB}
+.sched li{padding:10px 14px;border-bottom:1px solid var(--line)}
+.sched li:last-child{border:0}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:18px 0;font-size:.95rem;font-weight:400}
+.chk input{margin-top:5px;width:18px;height:18px;flex:none}
+.err{background:#FFE3EA;border-radius:16px;padding:12px 14px;margin-top:14px;font-size:.95rem}
+.ref{font:700 2.2rem 'Bricolage Grotesque',Georgia,serif;letter-spacing:.04em;background:var(--sky);border-radius:20px;padding:12px 18px;display:inline-block}
+.steps{padding-left:20px}
+.steps li{margin-bottom:8px}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{font-weight:700;cursor:pointer}
+details p{margin:10px 0 0;color:var(--mute)}
+ol.terms{color:var(--mute);font-size:.95rem;padding-left:20px}
+footer{padding:28px 0 40px;font-size:.9rem;color:var(--mute);text-align:center}
+[hidden]{display:none!important}
+@media(max-width:760px){.hero .wrap,.two{grid-template-columns:1fr}section{padding:44px 0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.pkgs{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:18px 0}
+.pkg{position:relative;background:#fff;border:2px solid var(--line);border-radius:28px;padding:22px 20px;text-align:center}
+.pkg.best{border-color:var(--sun);box-shadow:0 8px 0 var(--matcha2)}
+.pkg .tag{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--sun);color:var(--ink);font-size:.8rem;font-weight:700;border-radius:999px;padding:3px 14px;white-space:nowrap}
+.pkg .n{font:700 1.15rem 'Bricolage Grotesque',Georgia,serif}
+.pkg .p{font:700 2.1rem 'Bricolage Grotesque',Georgia,serif;margin:6px 0 2px}
+.pkg .p small{font:500 .95rem Figtree,sans-serif;color:var(--mute)}
+.pkg .c{color:var(--mute);margin:0 0 14px}
+.fine{color:var(--mute);font-size:.9rem}
+.opts{display:grid;gap:10px;margin:8px 0 6px}
+.opt{display:flex;gap:12px;align-items:center;border:2px solid var(--line);border-radius:20px;padding:12px 16px;background:#FFFCFB;cursor:pointer;font-weight:400;margin:0}
+.opt input{width:20px;height:20px;flex:none;margin:0}
+.opt b{display:block}
+.opt small{display:block;color:var(--mute)}
+.opt.on{border-color:var(--sun);background:#fff}
+.opt.off{opacity:.5;cursor:not-allowed}
+.sched h3{margin:0;padding:10px 14px 0;font-size:1rem}
+.sched li.m{padding:10px 14px}
+.sched li.m div{color:var(--mute);font-size:.95rem}
+.okmsg{color:var(--ok);font-size:.9rem;margin-top:6px}
+.badmsg{color:#B3334F;font-size:.9rem;margin-top:6px}
+.soon{background:var(--sky);border-radius:20px;padding:16px 18px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <span class="brand">Teacher Sha</span>
+    <a class="btn" href="#daftar">Tempah tempat sekarang</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Rasa kecil bila boss &amp; lecturer tak pandang awak?</h1>
+      <p class="lead">Sebab tak yakin speaking English 😭 Sertai <b>Kelas Speaking Hebat</b> dan yakin beri pendapat dalam 3 bulan.*</p>
+      <div class="cta-row">
+        <a class="btn" href="#daftar">Tempah tempat sekarang</a>
+        <a class="btn alt" href="https://wa.me/60198452814?text=KelasSpeakingHebat">WhatsApp Teacher</a>
+      </div>
+      <p class="fine" style="margin-top:16px">*Keputusan bergantung kepada kehadiran yang konsisten dan persediaan homework.</p>
+    </div>
+    <div class="side">
+      <img src="https://tuesday-talk-fourfold.lovable.app/assets/speaking-session-CfNjFDCf.jpg" alt="Pelajar dewasa berlatih bercakap English dalam kumpulan kecil secara online" width="800" height="600">
+      <div class="next" aria-live="polite">
+        <small id="nextLabel">Kohort bermula</small>
+        <div class="date" id="nextDate">Selasa, 5 Januari 2027</div>
+        <p style="margin:0;color:var(--mute)" id="nextNote">Setiap Selasa, 8:00 - 9:00 malam, Google Meet. 12 kelas dalam 3 bulan.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-bottom:0">
+  <div class="wrap">
+    <div class="facts">
+      <div><b>Waktu</b>Setiap Selasa malam, 8-9pm</div>
+      <div><b>Platform</b>Google Meet (online)</div>
+      <div><b>Saiz kelas</b>Bawah 10 orang</div>
+      <div><b>Sesuai untuk</b>Pelajar &amp; dewasa bekerja, 18 tahun ke atas</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Kalau situasi ni familiar, kelas ni untuk anda</h2>
+    <div class="cols">
+      <div><h3>Rasa kekok bila kena speaking</h3><p>Anda faham English, tapi bila tiba masa nak bercakap, jadi teragak-agak dan hilang kata-kata.</p></div>
+      <div><h3>Nak lebih yakin</h3><p>Di tempat kerja, di kelas, atau dalam perbualan harian, anda nak bercakap tanpa rasa takut buat silap.</p></div>
+      <div><h3>Suka kumpulan kecil</h3><p>Bawah 10 orang dalam satu kelas, supaya semua betul-betul dapat peluang berlatih.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>12 kelas, 3 bulan</h2>
+    <div class="cols">
+      <div><h3>Bulan 1 · Asas</h3><p>Kosa kata dan grammar asas yang paling kerap digunakan.</p></div>
+      <div><h3>Bulan 2 · Role play</h3><p>Berlatih situasi sebenar melalui role play bersama rakan sekelas.</p></div>
+      <div><h3>Bulan 3 · Praktikal &amp; maklum balas</h3><p>Latihan praktikal dengan maklum balas terus daripada Teacher Sha.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap two">
+    <div>
+      <h2>Apa yang anda dapat 🍵</h2>
+      <ul class="tick">
+        <li>Latihan bercakap dengan yakin dalam kumpulan kecil</li>
+        <li>Topik ringkas dan praktikal untuk kegunaan harian</li>
+        <li>Kosa kata dan frasa "real-life" yang boleh guna terus</li>
+        <li>Maklum balas terus daripada Teacher Sha</li>
+        <li>Suasana santai, tanpa pressure, tanpa judgement</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Kenali Teacher Sha</h2>
+      <blockquote>Saya nak setiap pelajar rasa selesa dan yakin bila speaking, bukan takut buat silap.</blockquote>
+      <ul class="tick">
+        <li>Tinggal 8 tahun di UK &amp; US, natural American accent</li>
+        <li>Ijazah dari UK, IELTS Band 7.5</li>
+        <li>Sedang menjalani pensijilan TESOL, tahap English C1</li>
+        <li>Pengalaman korporat di syarikat MNC</li>
+        <li>Telah mengajar hampir 100 pelajar merentasi SPM, MUET, kanak-kanak dan dewasa</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- Letakkan screenshot feedback dalam folder "images" dengan nama feedback-1.jpg, feedback-2.jpg, feedback-3.jpg. Bahagian ini disorok automatik jika gambar tiada. -->
+<section id="feedback" hidden>
+  <div class="wrap">
+    <h2>Apa kata pelajar dan ibu bapa</h2>
+    <div class="shots">
+      <img src="images/feedback-1.jpg" alt="Mesej WhatsApp daripada ibu bapa pelajar" loading="lazy">
+      <img src="images/feedback-2.jpg" alt="Mesej terima kasih kepada Teacher atas perkembangan English pelajar" loading="lazy">
+      <img src="images/feedback-3.jpg" alt="Perbualan kumpulan Speaking Adult" loading="lazy">
+    </div>
+    <p style="color:var(--mute);font-size:.9rem;margin-top:12px">Nama telah disembunyikan untuk privasi.</p>
+  </div>
+</section>
+
+<section class="band" id="harga">
+  <div class="wrap">
+    <h2>Pilih pakej anda</h2>
+    <div class="pkgs">
+      <div class="pkg"><div class="n">1 bulan</div><div class="p">RM107</div><p class="c">4 kelas</p><a class="btn alt" href="#daftar" data-pick="1">Tempah tempat sekarang</a></div>
+      <div class="pkg"><div class="n">2 bulan</div><div class="p">RM97 <small>/ sebulan</small></div><p class="c">8 kelas</p><a class="btn alt" href="#daftar" data-pick="2">Tempah tempat sekarang</a></div>
+      <div class="pkg best"><span class="tag">Paling berbaloi</span><div class="n">3 bulan</div><div class="p">RM87 <small>/ sebulan</small></div><p class="c">12 kelas</p><a class="btn" href="#daftar" data-pick="3">Tempah tempat sekarang</a></div>
+    </div>
+    <p class="fine">Bayaran dibuat sekali gus di awal untuk pakej yang dipilih. Jumlah penuh dipaparkan sebelum anda membayar.</p>
+  </div>
+</section>
+
+<section class="book" id="daftar">
+  <div class="wrap">
+    <h2>Tempah tempat anda 🍓</h2>
+    <div class="panel">
+
+      <div id="loading" class="fine">Memuatkan kelas yang tersedia...</div>
+      <div id="notice" class="soon" hidden></div>
+
+      <div id="step1" hidden>
+        <b>Pilih pakej</b>
+        <div class="opts" id="pkgs"></div>
+
+        <div id="schedBox" hidden>
+          <b style="display:block;margin-top:18px">Jadual kelas anda (8:00 - 9:00 malam)</b>
+          <ol class="sched" id="sched"></ol>
+        </div>
+
+        <form name="speaking-club-booking" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="bookForm">
+          <input type="hidden" name="form-name" value="speaking-club-booking">
+          <p hidden><label>Jangan isi: <input name="bot-field"></label></p>
+          <input type="hidden" name="reference" id="fRef">
+          <input type="hidden" name="classes" id="fDates">
+          <input type="hidden" name="package" id="fPkg">
+
+          <label for="fName">Nama panggilan</label>
+          <input type="text" id="fName" name="name" autocomplete="name" required>
+          <label for="fEmail">E-mel (link kelas dihantar ke sini)</label>
+          <input type="email" id="fEmail" name="email" autocomplete="email" required>
+          <label for="fPhone">No. telefon (WhatsApp)</label>
+          <input type="tel" id="fPhone" name="phone" autocomplete="tel" inputmode="tel" pattern="[0-9+\-\s]{9,15}" title="Masukkan nombor telefon yang sah, contoh 0123456789" required>
+          <label for="fCode">Kod rujukan kawan (jika ada)</label>
+          <input type="text" id="fCode" name="referral_code" autocomplete="off" placeholder="SHA-XXXXX" maxlength="12">
+          <div id="codeMsg" aria-live="polite"></div>
+
+          <label class="chk">
+            <input type="checkbox" id="fAgree" required>
+            <div><b>Syarat:</b><ol class="terms" style="margin:8px 0 10px">
+              <li>Bayaran dibuat sekali gus di awal untuk pakej yang dipilih (1, 2 atau 3 bulan). Jumlah penuh dipaparkan sebelum anda membayar.</li>
+              <li>Satu link Google Meet untuk setiap bulan, digunakan untuk semua kelas bulan itu. Link bulan pertama dihantar sebaik bayaran disahkan. Link bulan seterusnya dihantar melalui e-mel 3 hari sebelum bulan itu bermula.</li>
+              <li>Tempahan sesuatu bulan ditutup apabila kelas pertama bulan itu bermula (8 malam). Maksimum 10 orang setiap bulan.</li>
+              <li>Tiada refund selepas kelas pertama bagi bulan yang dibayar bermula, tetapi slot boleh ditukar dengan 1 orang lain.</li>
+              <li>Kelas burn jika tiada pelajar hadir dalam 15 minit.</li>
+              <li>Masa kelas tetap. Jika pelajar tidak hadir, tiada kelas ganti.</li>
+              <li>Jika teacher tidak dapat hadir, tarikh kelas gantian baru dan recording akan diberi.</li>
+              <li>Keputusan bergantung kepada kehadiran yang konsisten dan persediaan homework.</li>
+            </ol>Saya setuju dengan syarat di atas.</div>
+          </label>
+          <label class="chk">
+            <input type="checkbox" id="fWa" name="whatsapp_consent">
+            <div>Saya setuju menerima peringatan kelas melalui WhatsApp pada hari kelas. Boleh berhenti bila-bila masa dengan membalas STOP. (Pilihan)</div>
+          </label>
+          <button class="btn" type="submit" id="fBtn">Teruskan ke bayaran</button>
+          <div class="err" id="fErr" hidden></div>
+        </form>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap" style="max-width:760px">
+    <h2>Soalan lazim</h2>
+    <details><summary>Siapa yang boleh sertai?</summary><p>Pelajar dan dewasa bekerja berumur 18 tahun ke atas.</p></details>
+    <details><summary>Saya beginner, sesuai ke?</summary><p>Sesuai. Bulan pertama kita bina asas kosa kata dan grammar, dan fokus utama ialah membina keyakinan bercakap, bukan menguji tahap English anda.</p></details>
+    <details><summary>Ini kelas lecture ke?</summary><p>Bukan. Kita terus masuk point ringkas, kemudian terus bercakap, role play dan berlatih.</p></details>
+    <details><summary>Saya takut speaking depan orang ramai</summary><p>Ini kumpulan kecil bawah 10 orang, bukan depan khalayak ramai. Suasana santai dan supportive.</p></details>
+    <details><summary>Bila kelas bermula dan di mana?</summary><p>Kohort ini bermula Selasa, 5 Januari 2027. Kelas setiap Selasa malam, 8pm hingga 9pm, secara online melalui Google Meet. 12 kelas dalam 3 bulan.</p></details>
+    <details><summary>Kenapa ada kelas hari Sabtu dalam bulan Mac?</summary><p>Kelas Selasa 9 Mac digantikan dengan Sabtu 27 Mac, 8pm hingga 9pm, selepas Hari Raya. Bulan Mac: 2, 16, 23 Mac dan Sabtu 27 Mac.</p></details>
+    <details><summary>Boleh daftar kalau kelas dah bermula?</summary><p>Anda boleh daftar untuk bulan seterusnya. Setiap bulan ditutup apabila kelas pertama bulan itu bermula (8 malam). Contohnya, jika anda daftar pertengahan Januari, anda boleh mula pada bulan Februari.</p></details>
+    <details><summary>Bagaimana saya dapat link Google Meet?</summary><p>Setiap bulan ada satu link Google Meet untuk semua kelas bulan itu. Link bulan pertama dihantar ke e-mel sebaik bayaran disahkan. Jika anda ambil 2 atau 3 bulan, link bulan seterusnya dihantar 3 hari sebelum bulan itu bermula.</p></details>
+    <details><summary>Bagaimana kod rujukan berfungsi?</summary><p>Selepas bayaran anda disahkan, anda dapat kod rujukan peribadi. Kawan yang guna kod anda dapat RM10 off tempahan pertama mereka, dan anda dapat RM10 kredit untuk bayaran seterusnya selepas bayaran kawan anda disahkan. Kredit boleh dikumpul dan sah selama 1 bulan.</p></details>
+    <details><summary>Berapa ramai dalam kelas?</summary><p>Bawah 10 orang setiap bulan supaya semua dapat peluang bercakap.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>© Teacher Sha · Kelas Speaking Hebat · TikTok @tcershaa_</footer>
+
+<script src="/config.js"></script>
+<script src="/tsc-engine.js"></script>
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+  var T = window.TSC;
+  var av = null, startMonth = null, months = 0;
+
+  function show(el, on){ el.hidden = !on; }
+  function notice(html){ show($("loading"),false); show($("step1"),false); $("notice").innerHTML = html; show($("notice"),true); }
+  var WA = '<a href="https://wa.me/60198452814?text=KelasSpeakingHebat"><b>WhatsApp Teacher</b></a>';
+
+  function monthById(n){ return av.months.filter(function(m){return m.month===n})[0]; }
+  function startById(n){ return av.starts.filter(function(s){return s.month===n})[0]; }
+
+  function render(){
+    // pakej: 1 bulan, 2 bulan (Jan & Feb), 3 bulan. Bulan mula dipilih automatik.
+    $("pkgs").innerHTML = av.packages.map(function(p){
+      var st = startMonth ? startById(startMonth) : av.starts.filter(function(x){return x.months.indexOf(p.months)>=0})[0];
+      var ok = !!st && st.months.indexOf(p.months) >= 0;
+      var first = st ? st.month : (av.starts[0] && av.starts[0].month);
+      var names = [];
+      for(var i=0;i<p.months && first;i++){ var mm = monthById(first+i); if(mm) names.push(mm.label.split(" ")[0]); }
+      var range = names.length === p.months ? (p.months === 1 ? names[0] : names.length === 2 ? names.join(" & ") : names[0] + " - " + names[names.length-1]) : "";
+      var best = p.months === 3 ? ' · Paling berbaloi' : '';
+      var per = p.months === 1 ? T.rm(p.per_month) : T.rm(p.per_month) + ' / sebulan';
+      var note = ok ? p.classes + ' kelas' + (range ? ' · ' + range : '') : 'Tidak lagi tersedia';
+      return '<label class="opt'+(ok?'':' off')+(months===p.months?' on':'')+'"><input type="radio" name="pkg" value="'+p.months+'"'+(ok?'':' disabled')+(months===p.months?' checked':'')+' required><span><b>'+p.months+' bulan · '+per+T.esc(best)+'</b><small>'+T.esc(note)+'</small></span></label>';
+    }).join("");
+    var st = months ? (startMonth ? startById(startMonth) : av.starts.filter(function(x){return x.months.indexOf(months)>=0})[0]) : null;
+    var allowed = st ? st.months : [];
+    // jadual
+    if(st && months && allowed.indexOf(months)>=0){
+      var html = "";
+      for(var i=0;i<months;i++){
+        var m = monthById(st.month + i);
+        html += '<li class="m"><b>'+T.esc(m.label)+'</b><div>'+m.dates.map(T.fmt).map(T.esc).join('<br>')+'</div></li>';
+      }
+      $("sched").innerHTML = html; show($("schedBox"),true);
+    } else show($("schedBox"),false);
+  }
+
+  function start(){
+    T.availability().then(function(r){
+      if(!r || !r.ok){
+        notice('<b>Tempahan online belum tersedia buat masa ini.</b><br>'+T.esc(T.message(r && r.error))+' '+WA+'.');
+        return;
+      }
+      av = r;
+      var first = av.starts[0];
+      if(av.state === "coming_soon" || !first){
+        $("nextLabel").textContent = "Kohort seterusnya";
+        $("nextDate").textContent = "Akan diumumkan";
+        $("nextNote").textContent = "Kohort ini sudah bermula. Kohort baharu akan diumumkan tidak lama lagi.";
+        notice('<b>Kohort baharu akan diumumkan tidak lama lagi.</b><br>Ikuti TikTok @tcershaa_ atau '+WA+' untuk dapat tahu dahulu.');
+        return;
+      }
+      // kotak "kelas seterusnya" ikut bulan pertama yang masih boleh ditempah
+      $("nextDate").textContent = T.fmt(first.first_class);
+      if(first.month > 1){ $("nextLabel").textContent = "Bulan seterusnya: " + first.label; $("nextNote").textContent = "Setiap kelas 8:00 - 9:00 malam, Google Meet."; }
+      // pra-pilih dari e-mel "teruskan kelas" (?m=2&name=..&email=..) atau butang pakej
+      var q = new URLSearchParams(location.search);
+      var qm = +q.get("m");
+      if(qm && startById(qm)) startMonth = qm; else startMonth = null;
+      if(q.get("name")) $("fName").value = q.get("name");
+      if(q.get("email")) $("fEmail").value = q.get("email");
+      show($("loading"),false); show($("step1"),true);
+      render();
+    });
+  }
+
+  document.addEventListener("change", function(e){
+    var t = e.target;
+    if(!av || !t || t.tagName !== "INPUT") return;
+    if(t.name === "pkg"){ months = +t.value; render(); }
+  });
+  document.querySelectorAll("[data-pick]").forEach(function(a){
+    a.addEventListener("click", function(){
+      if(!av) return;
+      var want = +a.getAttribute("data-pick");
+      var s2 = startMonth ? startById(startMonth) : av.starts.filter(function(x){return x.months.indexOf(want)>=0})[0];
+      if(s2 && s2.months.indexOf(want)>=0){ months = want; render(); }
+    });
+  });
+
+  // kod rujukan
+  var codeTimer;
+  $("fCode").addEventListener("input", function(){ this.value = this.value.toUpperCase(); $("codeMsg").textContent=""; });
+  $("fCode").addEventListener("blur", function(){
+    var c = this.value.trim(); if(!c) return;
+    T.checkCode(c).then(function(r){
+      var el = $("codeMsg");
+      if(r && r.ok && r.valid){ el.className="okmsg"; el.textContent="Kod sah. RM10 akan ditolak daripada tempahan pertama anda."; }
+      else if(r && r.ok){ el.className="badmsg"; el.textContent="Kod tidak dijumpai."; }
+    });
+  });
+
+  // hantar tempahan
+  $("bookForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var sm = months ? (startMonth ? startById(startMonth) : av.starts.filter(function(x){return x.months.indexOf(months)>=0})[0]) : null;
+    if(!av || !sm || !months){ var er=$("fErr"); er.textContent="Sila pilih pakej anda."; er.hidden=false; return; }
+    var btn=$("fBtn"), err=$("fErr"), form=$("bookForm");
+    err.hidden=true; btn.disabled=true; btn.textContent="Sedang menempah...";
+    var startMonth2 = sm.month, startDate = monthById(startMonth2).first_class;
+    $("fPkg").value = months + " bulan";
+    $("fDates").value = [].concat.apply([], av.months.filter(function(m){return m.month>=startMonth2 && m.month<startMonth2+months}).map(function(m){return m.dates})).map(T.fmt).join(" | ");
+    var payload = {
+      name: $("fName").value.trim(), email: $("fEmail").value.trim(), whatsapp: $("fPhone").value.trim(),
+      whatsapp_consent: $("fWa").checked, start: startDate, months: months,
+      referral_code: $("fCode").value.trim() || undefined, website: ""
+    };
+    T.createBooking(payload).then(function(r){
+      if(r && r.ok){
+        $("fRef").value = r.reference;
+        // salinan sandaran dalam Netlify Forms (jika sistem tempahan bermasalah, anda masih ada rekod)
+        try{ fetch("/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(new FormData(form)).toString(),keepalive:true}); }catch(x){}
+        location.href = "/booking/" + r.reference + "?s=" + T.compact(r.start_date);
+        return;
+      }
+      var msg = T.esc(T.message(r && r.error));
+      if(r && r.error==="ALREADY_BOOKED" && r.reference) msg += ' <a href="/booking/'+T.esc(r.reference)+'?s='+T.compact(startDate)+'"><b>Buka tempahan '+T.esc(r.reference)+'</b></a>';
+      if(r && r.error==="FULL" || r && r.error==="BLOCK_CLOSED") { start(); }
+      err.innerHTML = msg; err.hidden=false; btn.disabled=false; btn.textContent="Teruskan ke bayaran";
+    });
+  });
+
+  // Paparkan bahagian feedback hanya jika sekurang-kurangnya satu gambar berjaya dimuat
+  document.querySelectorAll("#feedback img").forEach(function(img){
+    img.addEventListener("load",function(){$("feedback").hidden=false});
+    img.addEventListener("error",function(){img.remove()});
+    if(img.complete && img.naturalWidth) $("feedback").hidden=false;
+  });
+
+  start();
+})();
+</script>
+</body>
+</html>

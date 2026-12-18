@@ -1,11 +1,13 @@
 # Roadmap
-- [x] 1. Engine + database (bookings, capacity, holds, overlap protection) — tested on PostgreSQL
-- [x] 2. BCL payment links, webhook, API verification, unmatched/late payment flagging — code done; needs BCL test-mode run
-- [x] 3. Google Calendar + Meet (one event + link per Tuesday, race-safe) — code done; needs Google connection
-- [x] 4. Confirmation email via Gmail (once, logged, retried) — code done; needs Google connection
-- [x] 5. WhatsApp reminders + delivery webhook + STOP opt-out — code done; OFF until WHATSAPP_LIVE=true
-- [x] 6. Admin dashboard (overview, classes, bookings, students, payments, WhatsApp, emails, setup, CSV)
-- [x] 7. Netlify hosting (netlify.toml, scheduled functions) + website connector script (public/tsc-booking.js)
-- [ ] 8. Connect accounts (Supabase, Google, BCL, Meta) — see DEPLOY-NETLIFY.md
-- [ ] 9. Add connector script to the public website + Booking Reference field in BCL form
-- [ ] 10. End-to-end tests in BCL test mode (DEPLOY-NETLIFY.md step 7), then go live
+- [x] 1. Engine + database: monthly cohort model (3 blocks, 10 seats per block, packages RM107 / RM194 / RM261, referral credit) — tested on PostgreSQL
+- [x] 2. BCL payment links (per-package amount), webhook, API verification, unmatched/late payment flagging — code done; needs BCL test-mode run
+- [x] 3. Google Calendar + Meet: ONE recurring event + ONE Meet link per month (handles Saturday 27 Mar) — code done; needs Google connection
+- [x] 4. Emails via Gmail: confirmation (first month's link), month-link email 3 days before months 2/3, "continue your class" email after the last month — code done; needs Google connection
+- [x] 5. WhatsApp class-day 2 PM reminders + delivery webhook + STOP opt-out — code done; OFF until WHATSAPP_LIVE=true
+- [x] 6. Admin dashboard (months, bookings, students + referral credit, payments, WhatsApp, emails, setup, CSV)
+- [x] 7. Netlify hosting (netlify.toml, scheduled functions)
+- [x] 8. Website update in `website/` (poster content, 3 packages, new booking page, referral box) — tested in a browser against the real engine + database
+- [ ] 9. Connect accounts (Supabase, Google, BCL, Meta) — see DEPLOY-NETLIFY.md
+- [ ] 10. Upload `website/` to the public Netlify site and set `config.js`
+- [ ] 11. End-to-end tests in BCL test mode (DEPLOY-NETLIFY.md step 7), then go live
+- [ ] Later: what happens after the cohort ends (new cohort, thank-you email) — deliberately not built yet

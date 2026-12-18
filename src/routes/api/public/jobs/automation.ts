@@ -2,9 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { checkCronAuth } from "@/lib/http";
 
-const jobInput = z.object({
-  kind: z.enum(["payments", "class_reminders", "renewal_reminders"]),
-}).strict();
+const jobInput = z
+  .object({
+    kind: z.enum(["payments", "class_reminders", "month_emails"]),
+  })
+  .strict();
 
 // POST /api/public/jobs/automation — called by Netlify scheduled functions
 // (or Lovable cron) with "Authorization: Bearer <CRON_SECRET>".
@@ -20,9 +22,11 @@ export const Route = createFileRoute("/api/public/jobs/automation")({
         try {
           const p = await import("@/lib/server/pipeline.server");
           const result =
-            parsed.data.kind === "payments" ? await p.runTick()
-            : parsed.data.kind === "class_reminders" ? await p.runClassReminders()
-            : await p.runRenewalReminders();
+            parsed.data.kind === "payments"
+              ? await p.runTick()
+              : parsed.data.kind === "class_reminders"
+                ? await p.runClassReminders()
+                : await p.runMonthEmails();
           return Response.json({ ok: true, kind: parsed.data.kind, ...result });
         } catch (error) {
           console.error("Automation job failed", error);
