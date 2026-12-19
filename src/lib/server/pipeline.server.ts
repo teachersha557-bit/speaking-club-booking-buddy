@@ -957,7 +957,7 @@ export function confirmationHtml(d: ConfirmationData) {
   const months = d.blocks
     .map((b, i) => {
       const link = b.link ?? (i === 0 ? d.firstLink : null);
-      return `<p style="background:#fff6d6;padding:12px;border-radius:8px;margin:12px 0 0"><b>Your ${esc(b.label)} class link</b> (one link for all classes this month):<br>${
+      return `<p style="background:#fff6d6;padding:12px;border-radius:8px;margin:12px 0 0"><b>Your ${esc(b.label)} class link</b><br>${
         link
           ? `<a href="${esc(link)}">${esc(link)}</a>`
           : `<i>Your link will be emailed to you shortly.</i>`
@@ -971,7 +971,7 @@ export function confirmationHtml(d: ConfirmationData) {
 <p>Your payment was received and verified. Thank you!</p>
 <p><b>Booking reference:</b> ${esc(d.reference)}</p>
 <ul style="padding-left:20px">${lines.join("")}</ul>
-<p><b>Your classes</b></p>${months}
+<p><b>Your classes</b> (same link for all classes)</p>${months}
 ${referralNote(d.referralCode)}`,
     reminder,
   );
