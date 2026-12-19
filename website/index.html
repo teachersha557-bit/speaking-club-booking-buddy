@@ -155,7 +155,7 @@ footer{color:#111}
 .terms-sum details{border:0;padding:4px 0}
 .terms-sum summary{color:#111;text-decoration:underline}
 .terms-sum ol{color:var(--mute);padding-left:20px;margin:8px 0}
-.syll{text-align:center}
+.syll{text-align:center;padding-bottom:20px}
 .syll .cols>div{border:3px solid #111;border-radius:20px;background:#fff;padding:18px 20px;text-align:left}
 .syll .cols h3{border:0;display:block;padding:0}
 .syll .cols{margin-top:6px}
@@ -184,9 +184,8 @@ footer{color:#111}
     <div class="side">
       <img src="https://tuesday-talk-fourfold.lovable.app/assets/speaking-session-CfNjFDCf.jpg" alt="Pelajar dewasa berlatih bercakap English dalam kumpulan kecil secara online" width="800" height="600">
       <div class="next" aria-live="polite">
-        <small id="nextLabel">Kohort bermula</small>
+        <small id="nextLabel">Kelas bermula</small>
         <div class="date" id="nextDate">Selasa, 5 Januari 2027</div>
-        <p style="margin:0;color:var(--mute)" id="nextNote">Setiap Selasa, 8:00 - 9:00 malam, Google Meet. 12 kelas dalam 3 bulan (kecuali 1 kelas Sabtu, 27 Mac).</p>
       </div>
     </div>
   </div>
@@ -227,7 +226,7 @@ footer{color:#111}
     </div>
     <div>
       <h2>Kenali Teacher Sha</h2>
-      <blockquote>Saya mahu setiap pelajar berpeluang untuk naik pangkat dan mendapat markah cemerlang di universiti. Jangan biarkan kekurangan confident dalam bahasa Inggeris menjadi penghalang.</blockquote>
+      <blockquote>Saya mahu setiap pelajar berpeluang untuk naik pangkat dan mendapat markah cemerlang di universiti. Jangan biarkan kekurangan dalam bahasa Inggeris menjadi penghalang.</blockquote>
       <ul class="tick">
         <li>Tinggal 8 tahun overseas (UK &amp; US), natural American accent</li>
         <li>Ijazah dari UK, IELTS Band 7.5</li>
@@ -264,7 +263,7 @@ footer{color:#111}
 </section>
 
 <!-- TODO: GANTI dengan testimoni pelajar sebenar sebelum laman dibuka kepada umum. Teks di bawah hanyalah contoh (placeholder). -->
-<section id="bukti" style="padding-bottom:0">
+<section id="bukti" style="padding:8px 0 0;text-align:center">
   <div class="wrap">
     <h2>Feedback pelajar</h2>
     <div class="proof">
@@ -323,9 +322,6 @@ footer{color:#111}
           <div id="codeMsg" aria-live="polite"></div>
 
           <div class="terms-sum">
-            <b>Ringkasan syarat:</b>
-            <p>Bayaran penuh dibuat di awal untuk pakej yang dipilih. Tiada refund selepas kelas pertama bulan itu bermula, tetapi slot boleh ditukar kepada pelajar lain.</p>
-            <p>Masa kelas tetap dan tiada kelas ganti jika anda tidak hadir.</p>
             <details><summary>Baca syarat penuh</summary><ol class="terms">
               <li>Bayaran dibuat sekali gus di awal untuk pakej yang dipilih (1, 2 atau 3 bulan). Jumlah penuh dipaparkan sebelum anda membayar.</li>
               <li>Satu link Google Meet disediakan untuk setiap bulan dan digunakan untuk semua kelas bulan tersebut. Link bulan pertama dihantar melalui e-mel sebaik bayaran disahkan. Link bulan seterusnya dihantar 3 hari sebelum bulan itu bermula. Pelajar wajib menyertai satu group WhatsApp.</li>
@@ -357,7 +353,7 @@ footer{color:#111}
     <details><summary>Saya beginner, sesuai ke?</summary><p>Sesuai. Bulan pertama kita bina asas kosa kata dan grammar, dan fokus utama ialah membina keyakinan bercakap, bukan menguji tahap English anda.</p></details>
     <details><summary>Ini kelas lecture ke?</summary><p>Bukan. Kita terus masuk point ringkas, kemudian terus bercakap, role play dan berlatih.</p></details>
     <details><summary>Saya takut speaking depan orang ramai</summary><p>Ini kumpulan kecil, maksimum 10 orang, bukan depan khalayak ramai. Suasana santai dan supportive.</p></details>
-    <details><summary>Bila kelas bermula dan di mana?</summary><p>Kohort ini bermula Selasa, 5 Januari 2027. Kelas setiap Selasa malam, 8pm hingga 9pm, secara online melalui Google Meet. 12 kelas dalam 3 bulan. Satu-satunya pengecualian ialah Sabtu, 27 Mac 2027 (8pm hingga 9pm), menggantikan Selasa 9 Mac.</p></details>
+    <details><summary>Bila kelas bermula dan di mana?</summary><p>Kelas ini bermula Selasa, 5 Januari 2027. Kelas setiap Selasa malam, 8pm hingga 9pm, secara online melalui Google Meet. 12 kelas dalam 3 bulan. Satu-satunya pengecualian ialah Sabtu, 27 Mac 2027 (8pm hingga 9pm), menggantikan Selasa 9 Mac.</p></details>
     <details><summary>Kenapa ada kelas hari Sabtu dalam bulan Mac?</summary><p>Kelas Selasa 9 Mac digantikan dengan Sabtu 27 Mac, 8pm hingga 9pm, selepas Hari Raya. Bulan Mac: 2, 16, 23 Mac dan Sabtu 27 Mac.</p></details>
     <details><summary>Boleh daftar kalau kelas dah bermula?</summary><p>Anda boleh daftar untuk bulan seterusnya. Setiap bulan ditutup apabila kelas pertama bulan itu bermula (8 malam). Contohnya, jika anda daftar pertengahan Januari, anda boleh mula pada bulan Februari.</p></details>
     <details><summary>Bagaimana saya dapat link Google Meet?</summary><p>Setiap bulan ada satu link Google Meet untuk semua kelas bulan itu. Link bulan pertama dihantar ke e-mel sebaik bayaran disahkan. Jika anda ambil 2 atau 3 bulan, link bulan seterusnya dihantar 3 hari sebelum bulan itu bermula.</p></details>
@@ -392,9 +388,9 @@ footer{color:#111}
   var $ = function(id){return document.getElementById(id)};
   // tarikh sandaran (jika sistem tempahan tidak dapat dihubungi): kelas pertama setiap bulan, 8 malam waktu Malaysia
   (function(){
-    var firsts = [["2027-01-05T20:00:00+08:00","Selasa, 5 Januari 2027","Kohort bermula"],["2027-02-02T20:00:00+08:00","Selasa, 2 Februari 2027","Bulan seterusnya: Februari"],["2027-03-02T20:00:00+08:00","Selasa, 2 Mac 2027","Bulan seterusnya: Mac"]];
+    var firsts = [["2027-01-05T20:00:00+08:00","Selasa, 5 Januari 2027","Kelas bermula"],["2027-02-02T20:00:00+08:00","Selasa, 2 Februari 2027","Bulan seterusnya: Februari"],["2027-03-02T20:00:00+08:00","Selasa, 2 Mac 2027","Bulan seterusnya: Mac"]];
     var now = Date.now(), f = firsts.filter(function(x){return Date.parse(x[0])>now})[0];
-    if(f){ $("nextDate").textContent = f[1]; $("nextLabel").textContent = f[2]; if(f!==firsts[0]) $("nextNote").textContent = "Setiap kelas 8:00 - 9:00 malam, Google Meet."; }
+    if(f){ $("nextDate").textContent = f[1]; $("nextLabel").textContent = f[2]; }
   })();
   var T = window.TSC;
   var av = null, startMonth = null, months = 0;
@@ -442,15 +438,14 @@ footer{color:#111}
       av = r;
       var first = av.starts[0];
       if(av.state === "coming_soon" || !first){
-        $("nextLabel").textContent = "Kohort seterusnya";
+        $("nextLabel").textContent = "Kelas seterusnya";
         $("nextDate").textContent = "Akan diumumkan";
-        $("nextNote").textContent = "Kohort ini sudah bermula. Kohort baharu akan diumumkan tidak lama lagi.";
-        notice('<b>Kohort baharu akan diumumkan tidak lama lagi.</b><br>Ikuti TikTok @tcershaa_ atau '+WA+' untuk dapat tahu dahulu.');
+        notice('<b>Kelas baharu akan diumumkan tidak lama lagi.</b><br>Ikuti TikTok @tcershaa_ atau '+WA+' untuk dapat tahu dahulu.');
         return;
       }
       // kotak "kelas seterusnya" ikut bulan pertama yang masih boleh ditempah
       $("nextDate").textContent = T.fmt(first.first_class);
-      if(first.month > 1){ $("nextLabel").textContent = "Bulan seterusnya: " + first.label; $("nextNote").textContent = "Setiap kelas 8:00 - 9:00 malam, Google Meet."; }
+      if(first.month > 1){ $("nextLabel").textContent = "Bulan seterusnya: " + first.label; }
       // pra-pilih dari e-mel "teruskan kelas" (?m=2&name=..&email=..) atau butang pakej
       var q = new URLSearchParams(location.search);
       var qm = +q.get("m");
