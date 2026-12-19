@@ -1219,7 +1219,10 @@ export async function runMonthEmails(now = new Date(), budgetMs = 25_000) {
  * this one, while it is still open and has seats. One message per student per month.
  */
 export async function runRenewalReminders(now = new Date()) {
-  if (!whatsappLive())
+  // If MAKE_RENEWAL_WEBHOOK_URL is set, each reminder is handed to Make.com, which sends the WhatsApp message.
+  const makeUrl = process.env["MAKE_RENEWAL_WEBHOOK_URL"] ?? "";
+  const viaMake = /^https:\/\/hook\.[a-z0-9.-]*make\.com\//i.test(makeUrl);
+  if (!viaMake && !whatsappLive())
     return { skipped: "WhatsApp is not live (set WHATSAPP_LIVE=true after testing)" };
   const sb = await db();
   const blocks = await loadBlocks(sb);
@@ -1251,13 +1254,32 @@ export async function runRenewalReminders(now = new Date()) {
           whatsapp_number: s.whatsapp,
           scheduled_for: `${monthLinkDate(first)}T11:00:00+08:00`,
         },
-        () =>
-          waSendTemplate(s.whatsapp, TEMPLATE_RENEWAL(), [
-            s.name,
-            next.label,
-            fmtEn(first),
-            renewalUrl(next, s.name, s.email),
-          ]),
+        viaMake
+          ? async () => {
+              const res = await fetch(makeUrl, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  event: "renewal_reminder",
+                  name: s.name,
+                  phone: s.whatsapp,
+                  email: s.email,
+                  next_month: next.label,
+                  first_class: fmtEn(first),
+                  slots_left: Math.max(0, next.capacity - next.taken),
+                  renew_url: renewalUrl(next, s.name, s.email),
+                }),
+              });
+              if (!res.ok) throw new Error(`Make webhook ${res.status}`);
+              return "make";
+            }
+          : () =>
+              waSendTemplate(s.whatsapp, TEMPLATE_RENEWAL(), [
+                s.name,
+                next.label,
+                fmtEn(first),
+                renewalUrl(next, s.name, s.email),
+              ]),
       );
       if (ok) sent++;
     }
