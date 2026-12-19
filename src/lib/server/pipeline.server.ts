@@ -902,7 +902,7 @@ async function emailSent(sb: any, bookingId: string, type: string) {
 const groupBox = () => {
   const u = process.env["WHATSAPP_GROUP_URL"] ?? "";
   if (!/^https:\/\/chat\.whatsapp\.com\//.test(u)) return "";
-  return `<p style="background:#dff5e3;padding:12px;border-radius:8px;text-align:center"><b>Join our Speaking Club WhatsApp group 💬</b><br>Class updates and good vibes from the community (class links are not shared there).<br><a href="${esc(u)}" style="display:inline-block;margin-top:8px;background:#25D366;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Join the group →</a></p>`;
+  return `<p style="background:#dff5e3;padding:12px;border-radius:8px;text-align:center"><b>Join our Kelas Speaking Hebat Group 💬</b><br>Class updates and good vibes from the community (class links are not shared there).<br><a href="${esc(u)}" style="display:inline-block;margin-top:8px;background:#25D366;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Join the group →</a></p>`;
 };
 
 const wrap = (
