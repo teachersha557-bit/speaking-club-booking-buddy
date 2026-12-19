@@ -27,10 +27,10 @@ import {
   whatsappLive,
 } from "./integrations.server";
 import {
+  continueDate,
   continueDue,
   fmtEn,
   fmtMoney,
-  monthLinkDate,
   monthLinkDue,
   mytParts,
   toCompact,
@@ -1364,8 +1364,8 @@ export async function runMonthEmails(now = new Date(), budgetMs = 25_000) {
 // ---------------------------------------------------------------------------
 /**
  * Renewal reminder (the ONLY personal WhatsApp message). Class-day reminders go to the group chat by Teacher Sha.
- * Sent 3 days before a month starts (11 AM MYT) to students who were in the previous month but have not booked
- * this one, while it is still open and has seats. One message per student per month.
+ * Sent at 11:00 MYT the day after a month's last class (same moment as the "Continue your class" email) to students
+ * who were in that month but have not booked the next one, while it is still open and has seats. One message per student per month.
  */
 export async function runRenewalReminders(now = new Date()) {
   // If MAKE_RENEWAL_WEBHOOK_URL is set, each reminder is handed to Make.com, which sends the WhatsApp message.
@@ -1379,7 +1379,9 @@ export async function runRenewalReminders(now = new Date()) {
   for (const next of blocks) {
     const first = next.dates[0];
     const prev = blocks.find((x) => x.month_no === next.month_no - 1);
-    if (!first || !prev || !monthLinkDue(first, now)) continue;
+    const prevLast = prev?.dates[prev.dates.length - 1];
+    // Same moment as the "Continue your class" email: 11:00 MYT the day after the month's last class.
+    if (!first || !prev || !prevLast || !continueDue(prevLast, first, now)) continue;
     if (!next.is_open || next.taken >= next.capacity) continue;
     const { data: rows } = await sb
       .from("booking_blocks")
@@ -1401,7 +1403,7 @@ export async function runRenewalReminders(now = new Date()) {
           student_id: s.id,
           class_date: first,
           whatsapp_number: s.whatsapp,
-          scheduled_for: `${monthLinkDate(first)}T11:00:00+08:00`,
+          scheduled_for: `${continueDate(prevLast)}T11:00:00+08:00`,
         },
         viaMake
           ? async () => {
