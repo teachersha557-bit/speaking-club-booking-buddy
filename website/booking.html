@@ -80,7 +80,7 @@ h2{font-size:1.3rem}
 
   <div class="card" id="ok" hidden>
     <p class="small" style="margin-bottom:6px" id="pkgName">Pakej anda</p>
-    <h1 id="title">Tempahan anda diterima 🍓</h1>
+    <h1 id="title">Tempahan anda diterima</h1>
     <p id="lead"></p>
 
     <div id="schedBox">
@@ -154,7 +154,7 @@ h2{font-size:1.3rem}
     $("shareBox").hidden = !(s === "confirmed" && b.referral_code);
     if(b.referral_code) $("myCode").textContent = b.referral_code;
     if(s === "held"){
-      $("title").textContent = "Tempahan anda diterima 🍓";
+      $("title").textContent = "Tempahan anda diterima";
       $("lead").textContent = "Siapkan bayaran " + T.rm(b.amount_due) + " untuk mengesahkan tempat anda.";
       $("payBtn").textContent = "Bayar " + T.rm(b.amount_due) + " di BCL";
       $("payBtn").href = b.payment_url || "#";
