@@ -1,7 +1,7 @@
 // Calls the booking engine's protected job endpoint. All job logic lives in the engine.
 const KINDS = {
   "*/10 * * * *": "payments", // every 10 minutes
-  "0,30 2 * * *": "month_emails", // 10:00 AM and 10:30 AM Malaysia time
+  "0,30 3 * * *": "month_emails", // 11:00 AM and 11:30 AM Malaysia time
   "0,15,30 3 * * *": "renewal_reminders", // 11:00, 11:15, 11:30 AM Malaysia time
 };
 

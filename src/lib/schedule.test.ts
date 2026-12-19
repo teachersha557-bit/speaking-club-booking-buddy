@@ -32,9 +32,9 @@ describe("month link email (3 days before the month starts)", () => {
     expect(monthLinkDate("2027-02-02")).toBe("2027-01-30");
     expect(monthLinkDate("2027-03-02")).toBe("2027-02-27");
   });
-  it("not before 10 AM MYT on that day", () => {
-    expect(monthLinkDue("2027-02-02", at("2027-01-30T01:59:00Z"))).toBe(false); // 9:59 AM MYT
-    expect(monthLinkDue("2027-02-02", at("2027-01-30T02:00:00Z"))).toBe(true); // 10:00 AM MYT
+  it("not before 11 AM MYT on that day", () => {
+    expect(monthLinkDue("2027-02-02", at("2027-01-30T02:59:00Z"))).toBe(false); // 10:59 AM MYT
+    expect(monthLinkDue("2027-02-02", at("2027-01-30T03:00:00Z"))).toBe(true); // 11:00 AM MYT
   });
   it("catches up on a missed day but never after class starts", () => {
     expect(monthLinkDue("2027-02-02", at("2027-02-01T05:00:00Z"))).toBe(true);
@@ -44,9 +44,9 @@ describe("month link email (3 days before the month starts)", () => {
 });
 
 describe("continue-your-class email (morning after the last class)", () => {
-  it("January ends Tue 26 Jan, so the email goes Wed 27 Jan 10 AM", () => {
+  it("January ends Tue 26 Jan, so the email goes Wed 27 Jan 11 AM", () => {
     expect(continueDate("2027-01-26")).toBe("2027-01-27");
-    expect(continueDue("2027-01-26", "2027-02-02", at("2027-01-27T02:00:00Z"))).toBe(true);
+    expect(continueDue("2027-01-26", "2027-02-02", at("2027-01-27T03:00:00Z"))).toBe(true);
     expect(continueDue("2027-01-26", "2027-02-02", at("2027-01-26T14:00:00Z"))).toBe(false); // still the same evening
   });
   it("stops when the next month's first class starts (booking closes)", () => {

@@ -12,8 +12,8 @@ describe("automatic jobs", () => {
     expect(JOB_SCHEDULES.renewal_reminders.split(" ").slice(0, 2)).toEqual(["0,15,30", "3"]);
     expect(JOB_SCHEDULES.renewal_reminders.endsWith("* * *")).toBe(true);
   });
-  it("month emails run daily at 10 AM MYT (2 AM UTC), then retry", () => {
-    expect(JOB_SCHEDULES.month_emails).toBe("0,30 2 * * *");
+  it("month emails run daily at 11 AM MYT (3 AM UTC), then retry", () => {
+    expect(JOB_SCHEDULES.month_emails).toBe("0,30 3 * * *");
   });
   it("Netlify scheduled functions use the same schedules", () => {
     expect(fn("job-payments")).toContain(`schedule: "${JOB_SCHEDULES.payments}"`);

@@ -6,7 +6,7 @@
 export const TZ = "Asia/Kuala_Lumpur";
 export const CAPACITY = 10;
 /** Hour (MYT) at which the daily emails go out. */
-export const EMAIL_HOUR = 10;
+export const EMAIL_HOUR = 11;
 /** Month-link email goes out this many days before the month's first class. */
 export const LINK_EMAIL_DAYS_BEFORE = 3;
 
@@ -44,7 +44,7 @@ export function classStart(date: string): Date {
   return new Date(Date.parse(date + "T20:00:00+08:00"));
 }
 
-/** The instant a daily email "for" a date is allowed to go out: 10:00 MYT on that date. */
+/** The instant a daily email "for" a date is allowed to go out: 11:00 MYT on that date. */
 export function emailInstant(date: string): Date {
   return new Date(Date.parse(`${date}T${String(EMAIL_HOUR).padStart(2, "0")}:00:00+08:00`));
 }
@@ -60,7 +60,7 @@ export function continueDate(lastClassDate: string): string {
 }
 
 /**
- * Month-link email: due from 10:00 MYT three days before the first class
+ * Month-link email: due from 11:00 MYT three days before the first class
  * until the class starts (so a missed run is caught up, but never after class began).
  */
 export function monthLinkDue(firstClassDate: string, now: Date): boolean {
@@ -68,7 +68,7 @@ export function monthLinkDue(firstClassDate: string, now: Date): boolean {
 }
 
 /**
- * "Continue your class" email: due from 10:00 MYT the day after the month's last class,
+ * "Continue your class" email: due from 11:00 MYT the day after the month's last class,
  * until the NEXT month's first class starts (booking closes then).
  */
 export function continueDue(lastClassDate: string, nextFirstClassDate: string, now: Date): boolean {

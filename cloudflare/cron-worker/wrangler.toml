@@ -10,7 +10,7 @@ compatibility_date = "2026-12-01"
 ENGINE_URL = "https://teachersha-engine.teachersha557.workers.dev"
 
 [triggers]
-crons = ["*/10 * * * *", "0,30 2 * * *", "0,15,30 3 * * *"]
+crons = ["*/10 * * * *", "0,30 3 * * *", "0,15,30 3 * * *"]
 
 # CRON_SECRET is NOT stored here. Set it once with:
 #   npx wrangler secret put CRON_SECRET

@@ -87,10 +87,12 @@ describe("email wording", () => {
         next: { label: "Februari 2027", dates: blocks[1]!.dates, first: "2027-02-02" },
         url: "https://site/?m=2#daftar",
         price: 107,
+        slotsLeft: 3,
         referralCode: "SHA-4F7KQ",
       }),
     );
-    expect(c).toContain("Continue class by purchasing here");
+    expect(c).toContain("Register to continue here");
+    expect(c).toContain("Only 3 slots left");
     expect(c).toContain("(RM107)");
     expect(c).toContain("closes when the first class starts on Tuesday, 2 February 2027, 8 PM");
   });

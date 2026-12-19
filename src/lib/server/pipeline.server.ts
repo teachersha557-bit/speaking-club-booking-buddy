@@ -970,14 +970,20 @@ export function continueHtml(o: {
   next: { label: string; dates: string[]; first: string };
   url: string;
   price: number;
+  slotsLeft?: number;
   referralCode: string | null;
 }) {
+  const slots =
+    o.slotsLeft === undefined
+      ? ""
+      : `<p style="background:#fff6d6;padding:10px 12px;border-radius:8px"><b>Only ${o.slotsLeft} slot${o.slotsLeft === 1 ? "" : "s"} left</b> for ${esc(o.next.label)}.</p>`;
   return wrap(`
 <h1 style="font-size:22px">Great job finishing ${esc(o.doneLabel)}! 🍓</h1>
 <p>Hi ${esc(o.name)},</p>
 <p>Want to keep speaking English with confidence? Your next month is open for booking:</p>
-<p><b>${esc(o.next.label)}</b> (${fmtMoney(o.price)})</p>${datesList(o.next.dates)}
-<p style="text-align:center;margin:22px 0"><a href="${esc(o.url)}" style="background:#ff8fa8;color:#4a2e36;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:bold">Continue class by purchasing here →</a></p>
+<p><b>${esc(o.next.label)}</b> (${fmtMoney(o.price)})</p>${datesList(o.next.dates)}${slots}
+<p style="text-align:center;margin:22px 0"><a href="${esc(o.url)}" style="background:#ff8fa8;color:#4a2e36;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:bold">Register to continue here →</a></p>
+<p style="font-size:13px;color:#555">Please register using the same name and email as your first booking. Your details are filled in for you.</p>
 <p style="font-size:13px;color:#555">Booking for ${esc(o.next.label)} closes when the first class starts on ${esc(fmtEn(o.next.first))}, 8 PM.</p>
 ${referralNote(o.referralCode)}
 <p style="font-size:12px;color:#777">Don't want these reminders? Just reply STOP.</p>`);
@@ -1082,13 +1088,14 @@ async function sendContinue(
       next: { label: next.label, dates: next.dates, first: next.dates[0]! },
       url,
       price,
+      slotsLeft: Math.max(0, next.capacity - next.taken),
       referralCode: student.referral_code,
     }),
   });
 }
 
 /**
- * Daily 10 AM MYT job:
+ * Daily 11 AM MYT job:
  *  1. month-link emails, 3 days before months 2 and 3 start (to students who bought them)
  *  2. "continue your class" email the morning after a student's last paid month, while the next month is still open
  * Catches up on missed runs, and never sends once the class/booking has started.
@@ -1167,7 +1174,7 @@ export async function runMonthEmails(now = new Date(), budgetMs = 25_000) {
 // ---------------------------------------------------------------------------
 /**
  * Renewal reminder (the ONLY personal WhatsApp message). Class-day reminders go to the group chat by Teacher Sha.
- * Sent 3 days before a month starts (10 AM MYT) to students who were in the previous month but have not booked
+ * Sent 3 days before a month starts (11 AM MYT) to students who were in the previous month but have not booked
  * this one, while it is still open and has seats. One message per student per month.
  */
 export async function runRenewalReminders(now = new Date()) {
@@ -1201,7 +1208,7 @@ export async function runRenewalReminders(now = new Date()) {
           student_id: s.id,
           class_date: first,
           whatsapp_number: s.whatsapp,
-          scheduled_for: `${monthLinkDate(first)}T10:00:00+08:00`,
+          scheduled_for: `${monthLinkDate(first)}T11:00:00+08:00`,
         },
         () =>
           waSendTemplate(s.whatsapp, TEMPLATE_RENEWAL(), [
