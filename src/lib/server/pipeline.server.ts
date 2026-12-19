@@ -918,9 +918,9 @@ const datesList = (dates: string[]) =>
 
 const referralNote = (code: string | null) =>
   code
-    ? `<p style="background:#e4f1d6;padding:12px;border-radius:8px"><b>Share &amp; save 💚</b><br>Your referral code: <b>${esc(code)}</b><br>
-     Get an extra <b>RM7 discount</b>, and your friend also gets <b>RM7 off</b> when they sign up using your code. Make sure they enter it during registration.
-     Your credit is valid for 1 month and is applied automatically to your next class booking with Teacher Sha.</p>`
+    ? `<p style="background:#e4f1d6;padding:12px;border-radius:8px"><b>Get an extra discount 💚</b><br>Your affiliate code: <b>${esc(code)}</b><br>
+     Get an extra <b>RM7 discount</b> for you and your friend when you promote this class to them. Make sure they enter your code during registration.
+     Your RM7 credit (valid for 1 month) is applied automatically to your next class booking with Teacher Sha. For a 1-to-1 class, just WhatsApp Teacher to use it.</p>`
     : "";
 
 export interface ConfirmationData {
