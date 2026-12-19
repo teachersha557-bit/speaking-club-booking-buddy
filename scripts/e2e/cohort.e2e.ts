@@ -15,6 +15,7 @@ const events = new Map<string, any>();
 const sentEmails: { to: string; subject: string; html: string }[] = [];
 const bclPaid = new Map<string, { amount: number; email: string }>();
 const bclLinks: { order: string; amount: number }[] = [];
+const waSent: { to: string; template: string; params: string[] }[] = [];
 let evCounter = 0;
 const realFetch = globalThis.fetch;
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
@@ -50,6 +51,11 @@ vi.stubGlobal("fetch", async (input: any, init?: RequestInit) => {
       const [k, v] = q.split("=");
       return json({ items: [...events.values()].filter((e) => e.extendedProperties?.private?.[k!] === v) });
     }
+  }
+  if (url.startsWith("https://graph.facebook.com/")) {
+    const b = JSON.parse(String(init!.body));
+    waSent.push({ to: b.to, template: b.template.name, params: b.template.components[0].parameters.map((x: any) => x.text) });
+    return json({ messages: [{ id: "wamid." + waSent.length }] });
   }
   if (url.startsWith("https://api.bcl.my/v1/payment-link")) {
     const b = JSON.parse(String(init!.body));
@@ -194,6 +200,20 @@ describe("cohort booking engine (real database, fake BCL/Google/Gmail)", () => {
     expect((await P.runMonthEmails(D("2027-02-02T12:00:00Z")) as any).continue).toBe(0);
   });
 
+  it("WhatsApp renewal reminder: only the 1-month student who has not renewed, 3 days before Feb, once", async () => {
+    Object.assign(process.env, { WHATSAPP_ACCESS_TOKEN: "t", WHATSAPP_PHONE_NUMBER_ID: "1", WHATSAPP_LIVE: "true" });
+    expect(await P.runRenewalReminders(D("2027-01-29T03:00:00Z"))).toMatchObject({ sent: 0 }); // too early
+    expect(await P.runRenewalReminders(D("2027-01-30T03:00:00Z"))).toMatchObject({ sent: 1 });
+    expect(waSent).toHaveLength(1);
+    expect(waSent[0]).toMatchObject({ to: input("Alice").whatsapp.replace(/^\+/, ""), template: "renewal_reminder" });
+    expect(waSent[0]!.params[1]).toBe("Februari 2027");
+    expect(waSent[0]!.params[3]).toContain("https://site.test/?m=2");
+    expect(await P.runRenewalReminders(D("2027-01-30T03:15:00Z"))).toMatchObject({ sent: 0 }); // never twice
+    expect(waSent).toHaveLength(1);
+    expect(await P.runRenewalReminders(D("2027-02-02T13:00:00Z"))).toMatchObject({ sent: 0 }); // Feb already started
+    delete process.env["WHATSAPP_LIVE"];
+  });
+
   it("month-link emails go out 3 days before month 2 / 3 and never twice", async () => {
     const before = sentEmails.length;
     expect((await P.runMonthEmails(D("2027-01-29T10:00:00Z"))) as any).toMatchObject({ month_links: 0 });
@@ -255,6 +275,6 @@ describe("cohort booking engine (real database, fake BCL/Google/Gmail)", () => {
   });
 
   it("WhatsApp stays OFF until switched on", async () => {
-    expect(await P.runClassReminders(D("2027-01-05T07:00:00Z"))).toHaveProperty("skipped");
+    expect(await P.runRenewalReminders(D("2027-01-30T03:00:00Z"))).toHaveProperty("skipped");
   });
 });

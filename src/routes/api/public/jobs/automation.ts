@@ -4,7 +4,7 @@ import { checkCronAuth } from "@/lib/http";
 
 const jobInput = z
   .object({
-    kind: z.enum(["payments", "class_reminders", "month_emails"]),
+    kind: z.enum(["payments", "renewal_reminders", "month_emails"]),
   })
   .strict();
 
@@ -24,8 +24,8 @@ export const Route = createFileRoute("/api/public/jobs/automation")({
           const result =
             parsed.data.kind === "payments"
               ? await p.runTick()
-              : parsed.data.kind === "class_reminders"
-                ? await p.runClassReminders()
+              : parsed.data.kind === "renewal_reminders"
+                ? await p.runRenewalReminders()
                 : await p.runMonthEmails();
           return Response.json({ ok: true, kind: parsed.data.kind, ...result });
         } catch (error) {

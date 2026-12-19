@@ -425,7 +425,7 @@ function AdminPage() {
             const held = rows.filter((x: any) => holdActive(x.bookings));
             const started = new Date(c.first_class_at).getTime() <= Date.now();
             const reminders = (messages.data ?? []).filter(
-              (m) => m.type === "class_reminder" && dates.includes(m.class_date),
+              (m) => m.type === "renewal_reminder" && m.class_date === dates[0],
             );
             return (
               <Card key={c.id} className={lastDate(c) < today ? "opacity-60" : ""}>
@@ -446,7 +446,7 @@ function AdminPage() {
                       Calendar: {c.event_status}
                     </Badge>
                     <Badge variant="outline">
-                      WhatsApp:{" "}
+                      Renewal WhatsApp:{" "}
                       {
                         reminders.filter((m) => ["sent", "delivered", "read"].includes(m.status))
                           .length
@@ -1142,7 +1142,7 @@ function AdminPage() {
                         {m.students?.name}
                         <div className="font-mono text-xs">{m.bookings?.reference}</div>
                       </TableCell>
-                      <TableCell>Class reminder (2 PM)</TableCell>
+                      <TableCell>Renewal reminder</TableCell>
                       <TableCell>{m.class_date}</TableCell>
                       <TableCell className="text-xs">{m.whatsapp_number}</TableCell>
                       <TableCell>

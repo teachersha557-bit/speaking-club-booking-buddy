@@ -3,7 +3,7 @@
 - [x] 2. BCL payment links (per-package amount), webhook, API verification, unmatched/late payment flagging — code done; needs BCL test-mode run
 - [x] 3. Google Calendar + Meet: ONE recurring event + ONE Meet link per month (handles Saturday 27 Mar) — code done; needs Google connection
 - [x] 4. Emails via Gmail: confirmation (first month's link), month-link email 3 days before months 2/3, "continue your class" email after the last month — code done; needs Google connection
-- [x] 5. WhatsApp class-day 2 PM reminders + delivery webhook + STOP opt-out — code done; OFF until WHATSAPP_LIVE=true
+- [x] 5. WhatsApp renewal reminders (3 days before a month, only to students who have not renewed) + delivery webhook + STOP opt-out — code done; OFF until WHATSAPP_LIVE=true
 - [x] 6. Admin dashboard (months, bookings, students + referral credit, payments, WhatsApp, emails, setup, CSV)
 - [x] 7. Netlify hosting (netlify.toml, scheduled functions)
 - [x] 8. Website update in `website/` (poster content, 3 packages, new booking page, referral box) — tested in a browser against the real engine + database

@@ -17,7 +17,7 @@ teachershaspeaking.netlify.app   (website/ — your design)
 ENGINE → Supabase database (bookings, seats, payments, referral credit, logs)
        → Google Calendar: ONE recurring event + ONE Meet link per month
        → Gmail: confirmation + month-link + "continue your class" emails
-       → WhatsApp: class-day 2 PM reminder (off until you switch it on)
+       → WhatsApp: renewal reminder only (off until you switch it on)
        → /admin dashboard (only teachersha557@gmail.com)
 ```
 
@@ -56,7 +56,7 @@ Prices live in the database table `packages` and are read by the server — neve
 1. **Payment verified → confirmation email**: booking summary, amounts, the **first month's** Meet link, and the dates on which later links will arrive. Includes the student's referral code.
 2. **3 days before month 2 / month 3 starts (10 AM)** → "Your Februari/Mac class link" email to students who bought that month. The student is added to that month's calendar event at that time.
 3. **Morning after a student's last paid month (10 AM)** → "Continue class by purchasing here" email with the next month's dates and a button to the booking form (pre-filled). Sent once, only while the next month is still open and has seats, and only to students who haven't already booked it. Not sent after March (nothing to sell yet). Students can be stopped from these emails in **Admin → Students**; each email says "reply STOP".
-4. **Class day 2 PM** → WhatsApp reminder with that month's link (only if consented, and only after `WHATSAPP_LIVE=true`).
+4. **3 days before a month starts (11 AM)** → one personal WhatsApp **renewal reminder** to students from the previous month who have not booked the new month yet (only if consented, and only after `WHATSAPP_LIVE=true`). Class-day reminders are NOT automated: Teacher Sha posts them in the group chat each morning.
 
 **Referral (RM10 + RM10)**
 - Every paid student gets a code like `SHA-4F7KQ` (on the booking page and in emails).
@@ -217,25 +217,22 @@ orang lain"), the 15-minute "kelas burn" rule, and the replacement-class rule.
    verify token = your `WHATSAPP_VERIFY_TOKEN`; subscribe to `messages`.
 6. Create one template (language *English*, code `en`) and wait for approval (up to 48 h):
 
-   **`class_reminder`** — category **Utility**
+   **`renewal_reminder`** — category **Utility**
    ```
    Hi {{1}}! 😊
 
-   Just a reminder that your Teacher Sha Kelas Speaking Hebat class is TODAY!
+   Thank you for joining Teacher Sha's Kelas Speaking Hebat. Registration for {{2}} is still open, and the first class is {{3}}.
 
-   📅 Date: {{2}}
-   ⏰ Time: 8:00 PM–9:00 PM (Malaysia time)
-   💻 Google Meet: {{3}}
+   Continue your class here: {{4}}
 
-   See you tonight!
+   Seats are limited to 10 per month.
    ```
-   (The old `renewal_reminder` template is no longer used. The "continue your class" prompt is an email.)
 7. Set `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`,
    `WHATSAPP_VERIFY_TOKEN`. Leave `WHATSAPP_LIVE=false` until you've tested with your own number,
    then set it to `true` and redeploy.
 
-Rules built in: only paid, confirmed, consenting, active students; the correct month's link; at most one message per
-student per class day (safe if a job runs twice); students who reply STOP are opted out.
+Rules built in: only paid, confirmed, consenting, active students who have not already booked the next month; at most one
+message per student per month (safe if a job runs twice); students who reply STOP are opted out.
 
 ## Step 7 — Test before going live (BCL test mode)
 
@@ -251,7 +248,7 @@ the January block closes on 5 Jan 2027 at 8 PM.
 7. Pay the wrong amount in test mode → booking shows *needs_resolution*, no links sent.
 8. Fill January (10 bookings) → January shows *Penuh* on the site; packages that include January are refused.
 9. After the 3-day mark (or by setting a test date), run **Admin → Run checks now** / wait for `job-month-emails` → the February-link and "continue" emails arrive once.
-10. With `WHATSAPP_LIVE=true`, use your own booking on a class day to receive the 2 PM reminder.
+10. With `WHATSAPP_LIVE=true`, book Month 1 yourself and wait for the renewal reminder 3 days before Month 2 (or ask me to run the job for a test date).
 11. Then set `BCL_TEST_MODE=false`, redeploy, make one real payment, and you're live.
 
 ## Environment variable reference

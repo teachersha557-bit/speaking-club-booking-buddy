@@ -21,7 +21,7 @@ import {
   gmailConfigured,
   gmailSend,
   meetFrom,
-  TEMPLATE_CLASS,
+  TEMPLATE_RENEWAL,
   waSendTemplate,
   whatsappLive,
 } from "./integrations.server";
@@ -1041,6 +1041,23 @@ async function sendMonthLink(bookingId: string, blockId: string): Promise<string
   });
 }
 
+/** True when this student already paid for (or is currently paying for) the given month. */
+async function studentCoversBlock(sb: any, studentId: string, blockId: string): Promise<boolean> {
+  const { data: cover } = await sb
+    .from("booking_blocks")
+    .select("booking_id, bookings!inner(student_id, status, hold_expires_at)")
+    .eq("block_id", blockId)
+    .eq("bookings.student_id", studentId)
+    .in("bookings.status", ["confirmed", "needs_resolution", "held"]);
+  return (cover ?? []).some(
+    (c: any) => c.bookings.status !== "held" || Date.parse(c.bookings.hold_expires_at) > Date.now(),
+  );
+}
+
+function renewalUrl(next: BlockInfo, name: string, email: string) {
+  return `${SITE_URL}/?${new URLSearchParams({ m: String(next.month_no), name, email })}#daftar`;
+}
+
 /** "Continue your class" email after a booking's last month. */
 async function sendContinue(
   loaded: NonNullable<Awaited<ReturnType<typeof loadBooking>>>,
@@ -1049,7 +1066,7 @@ async function sendContinue(
   price: number,
 ): Promise<string> {
   const { b, student } = loaded;
-  const url = `${SITE_URL}/?${new URLSearchParams({ m: String(next.month_no), name: student.name, email: student.email })}#daftar`;
+  const url = renewalUrl(next, student.name, student.email);
   return sendLogged({
     bookingId: b.id,
     type: `continue:${done.month_no}`,
@@ -1127,20 +1144,7 @@ export async function runMonthEmails(now = new Date(), budgetMs = 25_000) {
         if (!timeLeft(deadline)) break;
         try {
           if (await emailSent(sb, r.booking_id, `continue:${blk.month_no}`)) continue;
-          // Does anything this student paid for (or is paying for) already cover the next month?
-          const { data: cover } = await sb
-            .from("booking_blocks")
-            .select("booking_id, bookings!inner(student_id, status, hold_expires_at)")
-            .eq("block_id", next.id)
-            .eq("bookings.student_id", r.bookings.student_id)
-            .in("bookings.status", ["confirmed", "needs_resolution", "held"]);
-          if (
-            (cover ?? []).some(
-              (c: any) =>
-                c.bookings.status !== "held" || Date.parse(c.bookings.hold_expires_at) > Date.now(),
-            )
-          )
-            continue;
+          if (await studentCoversBlock(sb, r.bookings.student_id, next.id)) continue;
           const loaded = await loadBooking(sb, { id: r.booking_id });
           if (!loaded || loaded.student.marketing_opt_out || !loaded.student.active) continue;
           count(await sendContinue(loaded, blk, next, oneMonth), "continue");
@@ -1157,47 +1161,54 @@ export async function runMonthEmails(now = new Date(), budgetMs = 25_000) {
 // ---------------------------------------------------------------------------
 // 5. WhatsApp
 // ---------------------------------------------------------------------------
-/** Class day, 2 PM MYT: one reminder per confirmed student for today's class (with the month's Meet link). */
-export async function runClassReminders(now = new Date()) {
+/**
+ * Renewal reminder (the ONLY personal WhatsApp message). Class-day reminders go to the group chat by Teacher Sha.
+ * Sent 3 days before a month starts (10 AM MYT) to students who were in the previous month but have not booked
+ * this one, while it is still open and has seats. One message per student per month.
+ */
+export async function runRenewalReminders(now = new Date()) {
   if (!whatsappLive())
     return { skipped: "WhatsApp is not live (set WHATSAPP_LIVE=true after testing)" };
   const sb = await db();
-  const p = mytParts(now);
-  if (p.hour < 14 || p.hour >= 20) return { skipped: "outside 2–8 PM MYT" };
-  const { data: cls } = await sb
-    .from("class_sessions")
-    .select("*")
-    .eq("class_date", p.date)
-    .maybeSingle();
-  if (!cls?.block_id) return { sent: 0 };
-  const { data: rows } = await sb
-    .from("booking_blocks")
-    .select("booking_id, bookings!inner(id, status, payment_status, student_id, students!inner(*))")
-    .eq("block_id", cls.block_id)
-    .eq("bookings.status", "confirmed")
-    .eq("bookings.payment_status", "paid");
+  const blocks = await loadBlocks(sb);
   let sent = 0;
-  let meetLink: string | null = null;
-  for (const r of rows ?? []) {
-    const b: any = r.bookings,
-      s = b.students;
-    if (!s.whatsapp_consent || !s.whatsapp || !s.active) continue;
-    const ok = await sendOnce(
-      {
-        type: "class_reminder",
-        booking_id: b.id,
-        student_id: s.id,
-        class_date: p.date,
-        whatsapp_number: s.whatsapp,
-        scheduled_for: `${p.date}T14:00:00+08:00`,
-      },
-      async () => {
-        if (!meetLink) meetLink = (await ensureBlockEvent(cls.block_id)).meet_link;
-        if (!meetLink) throw new Error("Meet link missing for this month");
-        return waSendTemplate(s.whatsapp, TEMPLATE_CLASS(), [s.name, fmtEn(p.date), meetLink]);
-      },
-    );
-    if (ok) sent++;
+  for (const next of blocks) {
+    const first = next.dates[0];
+    const prev = blocks.find((x) => x.month_no === next.month_no - 1);
+    if (!first || !prev || !monthLinkDue(first, now)) continue;
+    if (!next.is_open || next.taken >= next.capacity) continue;
+    const { data: rows } = await sb
+      .from("booking_blocks")
+      .select(
+        "booking_id, bookings!inner(id, status, payment_status, student_id, students!inner(*))",
+      )
+      .eq("block_id", prev.id)
+      .eq("bookings.status", "confirmed")
+      .eq("bookings.payment_status", "paid");
+    for (const r of rows ?? []) {
+      const b: any = r.bookings,
+        s = b.students;
+      if (!s.whatsapp_consent || !s.whatsapp || !s.active || s.marketing_opt_out) continue;
+      if (await studentCoversBlock(sb, s.id, next.id)) continue;
+      const ok = await sendOnce(
+        {
+          type: "renewal_reminder",
+          booking_id: b.id,
+          student_id: s.id,
+          class_date: first,
+          whatsapp_number: s.whatsapp,
+          scheduled_for: `${monthLinkDate(first)}T10:00:00+08:00`,
+        },
+        () =>
+          waSendTemplate(s.whatsapp, TEMPLATE_RENEWAL(), [
+            s.name,
+            next.label,
+            fmtEn(first),
+            renewalUrl(next, s.name, s.email),
+          ]),
+      );
+      if (ok) sent++;
+    }
   }
   return { sent };
 }
@@ -1277,20 +1288,20 @@ export async function retryNotification(id: string, now = new Date()) {
   if (!s?.whatsapp || !s.whatsapp_consent || !s.active)
     throw new Error("Student has no WhatsApp consent / is inactive");
   if (!b || b.status !== "confirmed") throw new Error("Booking is no longer confirmed");
-  if (n.type !== "class_reminder") throw new Error("Unknown notification type");
-  const p = mytParts(now);
-  if (n.class_date !== p.date || p.hour >= 20)
-    throw new Error("This class reminder is no longer relevant");
-  const { data: cls } = await sb
-    .from("class_sessions")
-    .select("block_id")
-    .eq("class_date", n.class_date!)
-    .single();
-  if (!cls?.block_id) throw new Error("Class not found");
-  const link = (await ensureBlockEvent(cls.block_id)).meet_link;
-  if (!link) throw new Error("Meet link missing");
+  if (n.type !== "renewal_reminder") throw new Error("Unknown notification type");
+  const blocks = await loadBlocks(sb);
+  const next = blocks.find((x) => x.dates[0] === n.class_date);
+  if (!next || !next.is_open || !monthLinkDue(n.class_date!, now))
+    throw new Error("This renewal reminder is no longer relevant");
+  if (await studentCoversBlock(sb, s.id, next.id))
+    throw new Error("The student has already booked that month");
   const send = () =>
-    waSendTemplate(s.whatsapp, TEMPLATE_CLASS(), [s.name, fmtEn(n.class_date!), link]);
+    waSendTemplate(s.whatsapp, TEMPLATE_RENEWAL(), [
+      s.name,
+      next.label,
+      fmtEn(n.class_date!),
+      renewalUrl(next, s.name, s.email),
+    ]);
   await sb.from("notifications").update({ attempts: 0 }).eq("id", id).eq("status", "failed");
   const ok = await sendOnce(
     {

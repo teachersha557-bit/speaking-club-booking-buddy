@@ -10,7 +10,8 @@ export const Route = createFileRoute("/api/public/bcl/webhook")({
       GET: () => Response.json({ ok: true, info: "BCL webhook endpoint. Use POST." }),
       POST: async ({ request }) => {
         const key = process.env["BCL_WEBHOOK_KEY"];
-        if (key && new URL(request.url).searchParams.get("key") !== key) return new Response("Unauthorized", { status: 401 });
+        if (key && new URL(request.url).searchParams.get("key") !== key)
+          return new Response("Unauthorized", { status: 401 });
         const { raw, data } = await readBody(request);
         try {
           const { handleBclWebhook } = await import("@/lib/server/pipeline.server");

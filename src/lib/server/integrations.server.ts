@@ -377,7 +377,8 @@ export const whatsappConfigured = () =>
 export const whatsappLive = () =>
   whatsappConfigured() && (process.env["WHATSAPP_LIVE"] ?? "").toLowerCase() === "true";
 
-export const TEMPLATE_CLASS = () => process.env["WHATSAPP_TEMPLATE_CLASS"] || "class_reminder";
+export const TEMPLATE_RENEWAL = () =>
+  process.env["WHATSAPP_TEMPLATE_RENEWAL"] || "renewal_reminder";
 
 export async function waSendTemplate(
   toE164: string,
