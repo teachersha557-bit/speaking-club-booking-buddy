@@ -75,7 +75,7 @@ d2("bclFormUrl per package", () => {
     process.env["BCL_FORM_URL_1"] = "https://x/one";
     process.env["BCL_FORM_URL_1_OFF7"] = "https://x/one-off";
     e2(bclFormUrl(1, 107, 107)).toBe("https://x/one");
-    e2(bclFormUrl(1, 107, 100, 7, 0)).toBe("https://x/one-off");
+    e2(bclFormUrl(1, 107, 100)).toBe("https://x/one-off");
     e2(bclFormUrl(1, 107, 90)).toBe("https://x/one");
     e2(bclFormUrl(2, 194, 194)).toBe(BCL_FORM_URL_DEFAULT);
     process.env["BCL_FORM_URL"] = "https://x/single";
@@ -100,13 +100,12 @@ d2("bclFormUrl discounts", () => {
       process.env["BCL_FORM_URL_2_OFF7"] = "https://x/two-off";
       process.env["BCL_FORM_URL_CUSTOM"] = "https://x/custom";
       e2(bclFormUrl(2, 194, 194)).toBe("https://x/two");
-      e2(bclFormUrl(2, 194, 187, 7, 0)).toBe("https://x/two-off"); // friend with a code
-      e2(bclFormUrl(2, 194, 187, 0, 7)).toBe("https://x/custom"); // referrer using credit
+      e2(bclFormUrl(2, 194, 187)).toBe("https://x/two-off"); // RM7 off: friend code OR one referral credit
       e2(bclFormUrl(2, 194, 180)).toBe("https://x/custom"); // RM14 off (friend + credit)
       e2(isCustomAmountForm("https://x/custom")).toBe(true);
       e2(isCustomAmountForm("https://x/two")).toBe(false);
       delete process.env["BCL_FORM_URL_2_OFF7"];
-      e2(bclFormUrl(2, 194, 187, 7, 0)).toBe("https://x/custom"); // no OFF7 form -> type-the-amount form
+      e2(bclFormUrl(2, 194, 187)).toBe("https://x/custom"); // no OFF7 form -> type-the-amount form
     },
   );
 });
