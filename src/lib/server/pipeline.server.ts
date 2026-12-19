@@ -1130,6 +1130,8 @@ async function sendContinue(
  *  2. "continue your class" email the morning after a student's last paid month, while the next month is still open
  * Catches up on missed runs, and never sends once the class/booking has started.
  */
+const SEND_MONTH_LINK_EMAILS = false;
+
 export async function runMonthEmails(now = new Date(), budgetMs = 25_000) {
   const deadline = Date.now() + budgetMs;
   if (!gmailConfigured()) return { skipped: "Gmail is not connected" };
@@ -1149,7 +1151,8 @@ export async function runMonthEmails(now = new Date(), budgetMs = 25_000) {
       last = blk.dates[blk.dates.length - 1];
     if (!first || !last) continue;
 
-    if (blk.month_no >= 2 && monthLinkDue(first, now)) {
+    // Month links are now all sent at payment time (confirmation email), so no separate month-link email.
+    if (SEND_MONTH_LINK_EMAILS && blk.month_no >= 2 && monthLinkDue(first, now)) {
       const { data: rows } = await sb
         .from("booking_blocks")
         .select("booking_id, bookings!inner(status)")
