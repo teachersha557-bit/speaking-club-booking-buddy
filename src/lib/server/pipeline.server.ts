@@ -898,10 +898,18 @@ async function emailSent(sb: any, bookingId: string, type: string) {
   return data?.status === "sent" || (data?.attempts ?? 0) >= 5;
 }
 
+/** Optional community WhatsApp group, shown in every email when WHATSAPP_GROUP_URL is set. */
+const groupBox = () => {
+  const u = process.env["WHATSAPP_GROUP_URL"] ?? "";
+  if (!/^https:\/\/chat\.whatsapp\.com\//.test(u)) return "";
+  return `<p style="background:#dff5e3;padding:12px;border-radius:8px;text-align:center"><b>Join our Speaking Club WhatsApp group 💬</b><br>Class updates and good vibes from the community (class links are not shared there).<br><a href="${esc(u)}" style="display:inline-block;margin-top:8px;background:#25D366;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Join the group →</a></p>`;
+};
+
 const wrap = (
   inner: string,
 ) => `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,sans-serif;color:#222">
 <div style="max-width:560px;margin:0 auto;padding:24px">${inner}
+${groupBox()}
 <p>Jumpa dalam kelas!<br>Teacher Sha</p></div></body></html>`;
 
 const datesList = (dates: string[]) =>
