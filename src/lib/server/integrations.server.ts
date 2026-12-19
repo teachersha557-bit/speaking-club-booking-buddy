@@ -109,7 +109,24 @@ export function bclCanCreateLinks() {
 }
 /** Back-compat name. */
 export const bclConfigured = bclCanVerify;
-export function bclFormUrl() {
+/**
+ * Fixed-price BCL form for a package. One form per package price:
+ *   BCL_FORM_URL_1 (RM107), BCL_FORM_URL_2 (RM194), BCL_FORM_URL_3 (RM261).
+ * Optional forms for a booking that is exactly RM7 cheaper (friend code or credit):
+ *   BCL_FORM_URL_1_OFF7, BCL_FORM_URL_2_OFF7, BCL_FORM_URL_3_OFF7.
+ * Falls back to BCL_FORM_URL (single form) when a package has none.
+ */
+export function bclFormUrl(months?: number, listPrice?: number, price?: number) {
+  if (months) {
+    const off =
+      listPrice !== undefined &&
+      price !== undefined &&
+      Math.round((listPrice - price) * 100) === 700;
+    const specific =
+      (off ? process.env[`BCL_FORM_URL_${months}_OFF7`] : undefined) ||
+      process.env[`BCL_FORM_URL_${months}`];
+    if (specific) return specific;
+  }
   return process.env["BCL_FORM_URL"] || BCL_FORM_URL_DEFAULT;
 }
 export function bclTestMode() {

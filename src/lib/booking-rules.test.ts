@@ -64,3 +64,21 @@ describe("booking input", () => {
     expect(bookingInput.safeParse({ ...ok, reference: "TSC-1" }).success).toBe(false);
   });
 });
+
+import { afterEach, describe as d2, expect as e2, it as i2 } from "vitest";
+import { bclFormUrl, BCL_FORM_URL_DEFAULT } from "./server/integrations.server";
+
+d2("bclFormUrl per package", () => {
+  const keys = ["BCL_FORM_URL", "BCL_FORM_URL_1", "BCL_FORM_URL_2", "BCL_FORM_URL_1_OFF7"];
+  afterEach(() => keys.forEach((k) => delete process.env[k]));
+  i2("uses the package form, the RM7-off form when exactly RM7 cheaper, and falls back", () => {
+    process.env["BCL_FORM_URL_1"] = "https://x/one";
+    process.env["BCL_FORM_URL_1_OFF7"] = "https://x/one-off";
+    e2(bclFormUrl(1, 107, 107)).toBe("https://x/one");
+    e2(bclFormUrl(1, 107, 100)).toBe("https://x/one-off");
+    e2(bclFormUrl(1, 107, 90)).toBe("https://x/one");
+    e2(bclFormUrl(2, 194, 194)).toBe(BCL_FORM_URL_DEFAULT);
+    process.env["BCL_FORM_URL"] = "https://x/single";
+    e2(bclFormUrl(3, 261, 261)).toBe("https://x/single");
+  });
+});
