@@ -1413,7 +1413,7 @@ export async function runRenewalReminders(now = new Date()) {
                 body: JSON.stringify({
                   event: "renewal_reminder",
                   name: s.name,
-                  phone: s.whatsapp,
+                  phone: toE164(s.whatsapp) ?? s.whatsapp,
                   email: s.email,
                   next_month: next.label,
                   first_class: fmtEn(first),
