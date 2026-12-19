@@ -20,4 +20,12 @@ describe("automatic jobs", () => {
     expect(fn("job-renewal-reminders")).toContain(`schedule: "${JOB_SCHEDULES.renewal_reminders}"`);
     expect(fn("job-month-emails")).toContain(`schedule: "${JOB_SCHEDULES.month_emails}"`);
   });
+  it("Cloudflare cron worker uses the same schedules", () => {
+    const toml = readFileSync("cloudflare/cron-worker/wrangler.toml", "utf8");
+    const js = readFileSync("cloudflare/cron-worker/src/index.js", "utf8");
+    for (const [kind, cron] of Object.entries(JOB_SCHEDULES)) {
+      expect(toml).toContain(`"${cron}"`);
+      expect(js).toContain(`"${cron}": "${kind}"`);
+    }
+  });
 });

@@ -330,9 +330,7 @@ h1{font-size:clamp(2rem,6.4vw,3.8rem)!important;max-width:20ch!important}
           <ol class="sched" id="sched"></ol>
         </div>
 
-        <form name="speaking-club-booking" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="bookForm">
-          <input type="hidden" name="form-name" value="speaking-club-booking">
-          <p hidden><label>Jangan isi: <input name="bot-field"></label></p>
+        <form id="bookForm">
           <input type="hidden" name="reference" id="fRef">
           <input type="hidden" name="classes" id="fDates">
           <input type="hidden" name="package" id="fPkg">
@@ -508,8 +506,6 @@ h1{font-size:clamp(2rem,6.4vw,3.8rem)!important;max-width:20ch!important}
     T.createBooking(payload).then(function(r){
       if(r && r.ok){
         $("fRef").value = r.reference;
-        // salinan sandaran dalam Netlify Forms (jika sistem tempahan bermasalah, anda masih ada rekod)
-        try{ fetch("/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(new FormData(form)).toString(),keepalive:true}); }catch(x){}
         location.href = "/booking/" + r.reference + "?s=" + T.compact(r.start_date);
         return;
       }

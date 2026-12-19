@@ -1,0 +1,17 @@
+# Tiny Cloudflare Worker whose only job is to wake the booking engine on a schedule.
+# (Cloudflare Pages / Workers with static assets cannot run cron by themselves.)
+# Times are UTC; Malaysia is UTC+8. Keep these in sync with src/lib/job-schedules.ts (a test checks it).
+name = "teachersha-cron"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Address of the booking engine Worker, no trailing slash. Change this.
+ENGINE_URL = "https://YOUR-ENGINE.YOUR-SUBDOMAIN.workers.dev"
+
+[triggers]
+crons = ["*/10 * * * *", "0,30 2 * * *", "0,15,30 3 * * *"]
+
+# CRON_SECRET is NOT stored here. Set it once with:
+#   npx wrangler secret put CRON_SECRET
+# (same value as the CRON_SECRET on the booking engine)

@@ -1,5 +1,5 @@
 // Schedules are UTC; Malaysia is UTC+8 year-round.
-// On Netlify these are set in netlify/functions/job-*.mts (kept in sync by a test).
+// On Netlify these are set in netlify/functions/job-*.mts; on Cloudflare in cloudflare/cron-worker (both kept in sync by a test).
 export const JOB_SCHEDULES = {
   payments: "*/10 * * * *",
   renewal_reminders: "0,15,30 3 * * *", // every day 11:00 AM MYT + retries at 11:15 / 11:30 (WhatsApp renewal reminders)
