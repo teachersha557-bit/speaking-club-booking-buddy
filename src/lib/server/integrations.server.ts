@@ -78,6 +78,10 @@ async function google(api: "calendar" | "gmail", path: string, init: RequestInit
     });
     return readJson(res, `Google ${api}`);
   }
+  if (!has("LOVABLE_API_KEY"))
+    throw new Error(
+      "Google is not connected yet (add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REFRESH_TOKEN as Cloudflare secrets)",
+    );
   return api === "calendar"
     ? gw("google_calendar", "GOOGLE_CALENDAR_API_KEY", path, init)
     : gw("google_mail", "GOOGLE_MAIL_API_KEY", path, init);
