@@ -112,12 +112,19 @@ export const bclConfigured = bclCanVerify;
 /**
  * Which BCL form a booking is sent to (used when BCL_PAYMENT_MODE=form).
  *  - No discount: the fixed-price form for the package: BCL_FORM_URL_1 (RM107), _2 (RM194), _3 (RM261).
- *  - Exactly RM7 off (friend code or referral credit): BCL_FORM_URL_1_OFF7 / _2_OFF7 / _3_OFF7 if set.
- *  - Any other discount: BCL_FORM_URL_CUSTOM, a BCL form where the student types the amount
- *    (the booking page tells them how much). Verification still checks the amount paid.
- * Anything not configured falls back to the package form, then BCL_FORM_URL.
+ *  - A friend using a referral code (RM7 off, no credit): the fixed RM7-off form
+ *    BCL_FORM_URL_1_OFF7 / _2_OFF7 / _3_OFF7 (RM100 / RM187 / RM254).
+ *  - A referrer using earned credit (or any other discount mix): BCL_FORM_URL_CUSTOM, a form where the
+ *    student types the amount. The booking page tells them the amount. Every payment is still checked.
+ * Anything not configured falls back as far as it can: custom form, then the package form, then BCL_FORM_URL.
  */
-export function bclFormUrl(months?: number, listPrice?: number, price?: number) {
+export function bclFormUrl(
+  months?: number,
+  listPrice?: number,
+  price?: number,
+  friendDiscount = 0,
+  creditApplied = 0,
+) {
   const base = (m?: number) =>
     (m ? process.env[`BCL_FORM_URL_${m}`] : undefined) ||
     process.env["BCL_FORM_URL"] ||
@@ -125,7 +132,7 @@ export function bclFormUrl(months?: number, listPrice?: number, price?: number) 
   if (!months || listPrice === undefined || price === undefined) return base(months);
   const off = Math.round((listPrice - price) * 100);
   if (off <= 0) return base(months);
-  if (off === 700) {
+  if (creditApplied <= 0 && friendDiscount > 0 && off === 700) {
     const f = process.env[`BCL_FORM_URL_${months}_OFF7`];
     if (f) return f;
   }

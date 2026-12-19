@@ -340,7 +340,13 @@ export async function createBooking(input: NewBooking, now = new Date()): Promis
   let mode: string = b.payment_mode ?? "link";
   if (!paymentUrl) {
     mode = "form";
-    paymentUrl = bclFormUrl(Number(b.months), Number(b.list_price), Number(b.price));
+    paymentUrl = bclFormUrl(
+      Number(b.months),
+      Number(b.list_price),
+      Number(b.price),
+      Number(b.friend_discount ?? 0),
+      Number(b.credit_applied ?? 0),
+    );
     if (bclCanCreateLinks()) {
       try {
         paymentUrl = await bclCreatePaymentLink({
