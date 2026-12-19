@@ -7,9 +7,9 @@
 <title>Tempahan anda | Teacher Sha Speaking Club</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#4A2E36;--sky:#FFE3EA;--matcha:#E4F1D6;--matcha2:#D3E8C0;--paper:#FFF9F7;--sun:#FF8FA8;--sun-d:#E8708C;--ok:#5E9248;--line:#F6D3DB;--mute:#7A5E66}
+:root{--ink:#111111;--sky:#FDDC5C;--matcha:#FFF0A8;--matcha2:#111111;--paper:#FAFAF8;--sun:#111111;--sun-d:#FDDC5C;--ok:#111111;--line:#DAD6C6;--mute:#555555;--yellow:#FDDC5C;--tan:#C9A27E}
 *{box-sizing:border-box}
 body{margin:0;font:400 17px/1.6 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--sky);min-height:100vh}
 h1,h2{font-family:'Bricolage Grotesque',Georgia,serif;line-height:1.12;margin:0 0 .5em}
@@ -44,6 +44,27 @@ header .wrap{display:flex;justify-content:space-between;align-items:center}
 .sched h3{margin:0;padding:12px 16px 0;font-size:1rem}
 .code{font:700 1.4rem 'Bricolage Grotesque',serif;letter-spacing:.06em;background:var(--matcha);border-radius:16px;padding:8px 14px;display:inline-block}
 .note{background:var(--sky);border-radius:20px;padding:14px 16px;margin-top:16px}
+
+/* ---- poster theme ---- */
+body{font-family:Poppins,system-ui,sans-serif;font-size:16px;background-color:var(--paper);background-image:linear-gradient(#ECEAE3 1px,transparent 1px),linear-gradient(90deg,#ECEAE3 1px,transparent 1px);background-size:28px 28px}
+h1,h2,h3,.brand,.date,.price,.ref,.code,.pkg .n,.pkg .p{font-family:Anton,Impact,'Arial Narrow',sans-serif;font-weight:400;letter-spacing:.01em;text-transform:uppercase}
+h3,.pkg .n{font-family:Poppins,sans-serif;text-transform:none;font-weight:700;letter-spacing:0}
+.btn{background:#111;color:var(--yellow);border-radius:16px;box-shadow:0 4px 0 #8F7A1C;font-family:Poppins,sans-serif}
+.btn:hover{box-shadow:0 2px 0 #8F7A1C}
+.btn.alt{background:#fff;color:#111;border:2.5px solid #111;box-shadow:none}
+.btn:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline-color:#111}
+
+body{background-color:var(--paper)}
+h1{font-size:clamp(2rem,7vw,3rem);color:#111}
+h2{font-size:1.3rem}
+.card{border:3px solid #111;border-radius:0 40px 0 40px;box-shadow:8px 8px 0 var(--yellow)}
+.status{background:var(--matcha);border:2px solid #111}
+.sched{border:2px solid #111;background:#fff;border-radius:14px}
+.ref{background:var(--yellow)}
+.note,.code{background:var(--yellow)}
+.lines{border-top:2px solid #111}
+.lines div{border-color:var(--line)}
+.lines .disc{color:#1a6d2e}
 </style>
 </head>
 <body>
