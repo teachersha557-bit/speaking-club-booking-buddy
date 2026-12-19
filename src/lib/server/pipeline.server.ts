@@ -907,9 +907,10 @@ const groupBox = () => {
 
 const wrap = (
   inner: string,
+  after = "",
 ) => `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,sans-serif;color:#222">
 <div style="max-width:560px;margin:0 auto;padding:24px">${inner}
-${groupBox()}
+${groupBox()}${after}
 <p>Can't wait to see you soon! Jumpa dalam kelas nanti. 🍓<br>Teacher Sha</p></div></body></html>`;
 
 const datesList = (dates: string[]) =>
@@ -935,6 +936,15 @@ export interface ConfirmationData {
   referralCode: string | null;
 }
 
+const reminder = `<div style="background:#f6f6f6;border-radius:8px;padding:10px 14px;margin:14px 0;font-size:12.5px;line-height:1.5;color:#444">
+<b>Quick reminders 📌</b>
+<ul style="padding-left:18px;margin:6px 0 0">
+<li>No refunds for paid classes. You can gift your remaining classes to a friend, just WhatsApp Teacher in advance.</li>
+<li>Missed a class? It is forfeited (no replacement or refund).</li>
+<li>If no student joins within 15 minutes, the class is cancelled.</li>
+<li>Technical issues are the student's responsibility. Can't hear or see? Leave and rejoin the Google Meet.</li>
+<li>Na'udzubillah, if Teacher has an emergency, she will tell the WhatsApp group and give a replacement class with the recording.</li></ul></div>`;
+
 export function confirmationHtml(d: ConfirmationData) {
   const lines = [
     `<li>Package: ${d.months} month${d.months > 1 ? "s" : ""} (${d.blocks.reduce((n, b) => n + b.dates.length, 0)} classes), ${fmtMoney(d.list_price)}</li>`,
@@ -954,20 +964,17 @@ export function confirmationHtml(d: ConfirmationData) {
       }</p>${datesList(b.dates)}`;
     })
     .join("");
-  return wrap(`
+  return wrap(
+    `
 <h1 style="font-size:22px">Kelas Speaking Hebat: Your Booking Is Confirmed! 🍓</h1>
 <p>Hi ${esc(d.name)},</p>
 <p>Your payment was received and verified. Thank you!</p>
 <p><b>Booking reference:</b> ${esc(d.reference)}</p>
 <ul style="padding-left:20px">${lines.join("")}</ul>
-<p><b>Your classes</b> (every class is 8–9 PM Malaysia time, on Google Meet):</p>${months}
-<p style="margin-top:22px"><b>Reminder 📌</b></p><ul style="padding-left:20px">
-<li><b>No refunds for paid classes.</b> However, you may gift your remaining classes to a friend. Just WhatsApp Teacher in advance.</li>
-<li>Missing a class means forfeiting that class. There is no carry-forward, replacement class or refund for student absence.</li>
-<li>If no student is present within 15 minutes of the class start, the class is cancelled and there will be no replacement.</li>
-<li>Technical issues are the responsibility of the student. If you cannot hear or see, please leave and rejoin the Google Meet.</li>
-<li>Na'udzubillah, if Teacher Sha is unable to make the class due to an emergency, she will notify the WhatsApp group and a replacement class will be given, along with the recording.</li></ul>
-${referralNote(d.referralCode)}`);
+<p><b>Your classes</b></p>${months}
+${referralNote(d.referralCode)}`,
+    reminder,
+  );
 }
 
 export function monthLinkHtml(
