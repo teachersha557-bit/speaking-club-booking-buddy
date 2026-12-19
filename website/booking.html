@@ -93,7 +93,6 @@ h2{font-size:1.3rem}
       <div class="total"><span>Jumlah bayaran</span><span id="due"></span></div>
       <a class="btn" id="payBtn" href="#" target="_blank" rel="noopener">Bayar di BCL</a>
       <p class="small" id="holdNote" style="margin-top:12px"></p>
-      <p class="small" id="formNote" hidden></p>
     </div>
 
     <div class="status" id="status">
@@ -102,9 +101,9 @@ h2{font-size:1.3rem}
     </div>
 
     <div id="shareBox" hidden>
-      <h2>Kongsi &amp; jimat RM10</h2>
+      <h2>Kongsi &amp; jimat RM7</h2>
       <p>Kod rujukan anda: <span class="code" id="myCode"></span></p>
-      <p class="small">Kawan yang guna kod ini dapat RM10 off tempahan pertama mereka, dan anda dapat RM10 kredit untuk bayaran seterusnya selepas bayaran kawan anda disahkan. Kredit boleh dikumpul dan sah selama 1 bulan.</p>
+      <p class="small">Kawan yang guna kod ini dapat RM7 off tempahan pertama mereka, dan anda dapat RM7 kredit untuk bayaran seterusnya selepas bayaran kawan anda disahkan. Kredit boleh dikumpul dan sah selama 1 bulan.</p>
     </div>
 
     <p class="small" style="margin:20px 0 0">Bayaran disahkan hanya selepas transaksi disemak di BCL. Kembali dari halaman bayaran tidak bermakna tempahan disahkan. Kelas yang tidak dihadiri tiada ganti.</p>
@@ -160,9 +159,6 @@ h2{font-size:1.3rem}
       $("payBtn").href = b.payment_url || "#";
       $("payBtn").hidden = !b.payment_url;
       $("holdNote").textContent = b.hold_expires_at ? "Tempat anda ditahan sehingga " + new Date(b.hold_expires_at).toLocaleTimeString("ms-MY",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kuala_Lumpur"}) + ". Selepas itu anda perlu tempah semula." : "";
-      var f = $("formNote");
-      f.hidden = b.payment_mode !== "form";
-      if(!f.hidden) f.textContent = "Di borang BCL, masukkan jumlah " + T.rm(b.amount_due) + " dan taip kod tempahan " + b.reference + " dalam ruangan catatan.";
       $("statusText").textContent = "menunggu pengesahan";
       $("statusNote").textContent = "Selepas anda bayar, halaman ini akan bertukar sendiri apabila BCL mengesahkan bayaran. Link kelas bulan pertama dihantar ke e-mel anda.";
     } else if(s === "confirmed"){

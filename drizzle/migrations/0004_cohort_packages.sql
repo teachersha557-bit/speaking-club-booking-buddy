@@ -3,7 +3,7 @@
 --   * three packages (1, 2 or 3 months) paid upfront; a booking covers 1-3 consecutive blocks
 --   * capacity (10) is counted per block, because everyone in a block attends all of its classes
 --   * a block closes for booking when its first class starts (8 PM Malaysia time)
---   * referral: friend gets RM10 off the first booking, referrer earns RM10 credit (stacks, expires after 1 month)
+--   * referral: friend gets RM7 off the first booking, referrer earns RM7 credit (stacks, expires after 1 month)
 
 -- ---------------------------------------------------------------------------
 -- Packages (prices live in the database so the site, emails and payment check agree)
@@ -88,7 +88,7 @@ create unique index if not exists students_referral_code on public.students(refe
 alter table public.students add column if not exists marketing_opt_out boolean not null default false;
 
 -- ---------------------------------------------------------------------------
--- Referral credit (RM10, earned when a referred friend's payment is verified)
+-- Referral credit (RM7, earned when a referred friend's payment is verified)
 -- ---------------------------------------------------------------------------
 create table if not exists public.student_credits (
   id uuid primary key default gen_random_uuid(),
@@ -233,7 +233,7 @@ begin
     if exists (select 1 from bookings where student_id = _sid and status in ('confirmed', 'needs_resolution')) then
       return jsonb_build_object('ok', false, 'error', 'CODE_NOT_ELIGIBLE');
     end if;
-    _friend := 10; _ref_sid := _ref_row.id;
+    _friend := 7; _ref_sid := _ref_row.id;
   end if;
 
   -- Referral credit earned earlier (oldest first), never taking the payment below RM10.
@@ -291,7 +291,7 @@ begin
   if b.referred_by is not null and b.friend_discount > 0
      and not exists (select 1 from bookings x where x.student_id = b.student_id and x.id <> _bid and x.status = 'confirmed') then
     insert into student_credits(student_id, amount, source_booking_id, expires_at, note)
-    values (b.referred_by, 10, _bid, now() + interval '1 month', 'Referral: ' || b.reference)
+    values (b.referred_by, 7, _bid, now() + interval '1 month', 'Referral: ' || b.reference)
     on conflict (source_booking_id) do nothing;
   end if;
   return 'confirmed';

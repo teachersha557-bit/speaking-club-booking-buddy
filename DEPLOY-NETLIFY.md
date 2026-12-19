@@ -58,10 +58,10 @@ Prices live in the database table `packages` and are read by the server — neve
 3. **Morning after a student's last paid month (10 AM)** → "Continue class by purchasing here" email with the next month's dates and a button to the booking form (pre-filled). Sent once, only while the next month is still open and has seats, and only to students who haven't already booked it. Not sent after March (nothing to sell yet). Students can be stopped from these emails in **Admin → Students**; each email says "reply STOP".
 4. **3 days before a month starts (11 AM)** → one personal WhatsApp **renewal reminder** to students from the previous month who have not booked the new month yet (only if consented, and only after `WHATSAPP_LIVE=true`). Class-day reminders are NOT automated: Teacher Sha posts them in the group chat each morning.
 
-**Referral (RM10 + RM10)**
+**Referral (RM7 + RM7)**
 - Every paid student gets a code like `SHA-4F7KQ` (on the booking page and in emails).
-- A new student who enters it gets **RM10 off** their first booking.
-- When that friend's payment is verified, the referrer earns **RM10 credit** — credits stack and expire **1 month** after they're earned.
+- A new student who enters it gets **RM7 off** their first booking.
+- When that friend's payment is verified, the referrer earns **RM7 credit** — credits stack and expire **1 month** after they're earned.
 - Credit is applied automatically on the referrer's next booking (the payment can never go below RM10). BCL is asked for the reduced amount and the check expects exactly that amount.
 - Own code, own email/WhatsApp number, unknown codes and returning students are refused. If a booking that earned credit is cancelled in the admin, the unused credit is voided.
 
@@ -242,8 +242,8 @@ the January block closes on 5 Jan 2027 at 8 PM.
 1. On the public site book **3 months from January** → booking page shows the dates, the total and a Pay button.
 2. Pay in BCL test mode → within seconds (webhook) or ≤10 min (scheduled check) the page says **confirmed**; Payments shows *verified*.
 3. Check: **one** Calendar event for January with a recurrence for all its dates; you are a guest; one confirmation email with the **January link only**, the dates the February/March links will arrive, and your referral code.
-4. Book a second test student (different email/phone) for January with your referral code → their total is RM10 less; after they pay, **you** have RM10 credit (Admin → Students).
-5. Book again with your first email for a free month → RM10 credit is taken off; BCL asks for the reduced amount.
+4. Book a second test student (different email/phone) for January with your referral code → their total is RM7 less; after they pay, **you** have RM10 credit (Admin → Students).
+5. Book again with your first email for a free month → RM7 credit is taken off; BCL asks for the reduced amount.
 6. Book and don't pay → after 20 minutes it shows *expired* and the seat is released.
 7. Pay the wrong amount in test mode → booking shows *needs_resolution*, no links sent.
 8. Fill January (10 bookings) → January shows *Penuh* on the site; packages that include January are refused.

@@ -25,7 +25,7 @@ describe("email wording", () => {
         months: 3,
         paid: 251,
         list_price: 261,
-        friend_discount: 10,
+        friend_discount: 7,
         credit_applied: 0,
         blocks,
         firstLink: "https://meet.google.com/aaa-bbbb-ccc",
@@ -33,7 +33,7 @@ describe("email wording", () => {
       }),
     );
     expect(t).toContain("Package: 3 months (12 classes), RM261");
-    expect(t).toContain("Referral discount: −RM10");
+    expect(t).toContain("Referral discount: −RM7");
     expect(t).toContain("Paid: RM251");
     expect(t).toContain("Your Januari 2027 class link");
     expect(t).toContain("https://meet.google.com/aaa-bbbb-ccc");

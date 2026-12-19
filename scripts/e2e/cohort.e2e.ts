@@ -144,25 +144,25 @@ describe("cohort booking engine (real database, fake BCL/Google/Gmail)", () => {
     expect(await P.checkReferralCode("SHA-ZZZZZ")).toBe(false);
   });
 
-  it("3-month booking with a friend's code: RM261 − RM10, first month link only, later links promised", async () => {
+  it("3-month booking with a friend's code: RM261 − RM7, first month link only, later links promised", async () => {
     const r = await P.createBooking(input("Bob", { months: 3, referral_code: aliceCode }));
     if (!r.ok) throw new Error(JSON.stringify(r));
     bobRef = r.reference;
-    expect([r.list_price, r.friend_discount, r.amount_due]).toEqual([261, 10, 251]);
+    expect([r.list_price, r.friend_discount, r.amount_due]).toEqual([261, 7, 254]);
     expect(r.blocks).toHaveLength(3);
-    expect(bclLinks.at(-1)).toEqual({ order: bobRef, amount: 251 });
-    expect(await pay(bobRef, 261, "bob@test.com")).toBe("needs_resolution"); // paid the list price instead of 251 → flagged
+    expect(bclLinks.at(-1)).toEqual({ order: bobRef, amount: 254 });
+    expect(await pay(bobRef, 261, "bob@test.com")).toBe("needs_resolution"); // paid the list price instead of 254 → flagged
   });
 
-  it("…then the correct amount confirms (new booking), referrer earns RM10", async () => {
+  it("…then the correct amount confirms (new booking), referrer earns RM7", async () => {
     // the flagged one is parked; Bob (same student) rebooks. He may not reuse the code (not first-time any more? first booking is unconfirmed)
     const sb = (await import("@/integrations/supabase/client.server")).supabaseAdmin as any;
     await sb.from("bookings").update({ status: "cancelled" }).eq("reference", bobRef);
     const r = await P.createBooking(input("Bob", { months: 3, referral_code: aliceCode }));
     if (!r.ok) throw new Error(JSON.stringify(r));
     bobRef = r.reference;
-    expect(r.amount_due).toBe(251);
-    expect(await pay(bobRef, 251, "bob@test.com")).toBe("confirmed");
+    expect(r.amount_due).toBe(254);
+    expect(await pay(bobRef, 254, "bob@test.com")).toBe("confirmed");
     const m = mails("bob@test.com", "Confirmed");
     expect(m).toHaveLength(1);
     expect(m[0]!.html).toContain("Januari 2027");
@@ -174,7 +174,7 @@ describe("cohort booking engine (real database, fake BCL/Google/Gmail)", () => {
     expect([...events.values()][0].attendees.map((a: any) => a.email).sort()).toEqual(["alice@test.com", "bob@test.com"]);
     const { data: credits } = await sb.from("student_credits").select("*");
     expect(credits).toHaveLength(1);
-    expect(Number(credits[0].amount)).toBe(10);
+    expect(Number(credits[0].amount)).toBe(7);
   });
 
   it("friend codes: own code, unknown code and returning students are refused", async () => {
@@ -239,11 +239,11 @@ describe("cohort booking engine (real database, fake BCL/Google/Gmail)", () => {
     expect(marEvent.recurrence[0]).toBe("RDATE;TZID=Asia/Kuala_Lumpur:20270316T200000,20270323T200000,20270327T200000"); // includes Saturday 27 Mar
   });
 
-  it("Alice continues with February: referral credit takes RM10 off, then is used up", async () => {
+  it("Alice continues with February: referral credit takes RM7 off, then is used up", async () => {
     const r = await P.createBooking(input("Alice", { start: "2027-02-02", months: 1 }));
     if (!r.ok) throw new Error(JSON.stringify(r));
-    expect([r.list_price, r.credit_applied, r.amount_due]).toEqual([107, 10, 97]);
-    expect(await pay(r.reference, 97, "alice@test.com")).toBe("confirmed");
+    expect([r.list_price, r.credit_applied, r.amount_due]).toEqual([107, 7, 100]);
+    expect(await pay(r.reference, 100, "alice@test.com")).toBe("confirmed");
     const sb = (await import("@/integrations/supabase/client.server")).supabaseAdmin as any;
     const { data } = await sb.from("student_credits").select("used_at, reserved_booking_id");
     expect(data[0].used_at).not.toBeNull();

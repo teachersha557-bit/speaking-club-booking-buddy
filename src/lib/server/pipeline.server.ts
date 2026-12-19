@@ -898,7 +898,7 @@ const datesList = (dates: string[]) =>
 const referralNote = (code: string | null) =>
   code
     ? `<p style="background:#e4f1d6;padding:12px;border-radius:8px"><b>Share &amp; save:</b> your referral code is <b>${esc(code)}</b>.
-     A friend who books with it gets <b>RM10 off</b>, and you get <b>RM10 credit</b> on your next payment once their payment is confirmed (credit is valid for 1 month).</p>`
+     A friend who books with it gets <b>RM7 off</b>, and you get <b>RM7 credit</b> on your next payment once their payment is confirmed (credit is valid for 1 month).</p>`
     : "";
 
 export interface ConfirmationData {

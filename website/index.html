@@ -434,6 +434,24 @@ h1{font-size:clamp(2rem,6.4vw,3.8rem)!important;max-width:20ch!important}
     } else show($("schedBox"),false);
   }
 
+  // kad "Pilih pakej anda": sembunyikan pakej yang sudah tidak muat, dan tunjuk bulan sebenar
+  function syncCards(){
+    var cards = document.querySelectorAll("#harga .pkg"), shown = 0;
+    [].forEach.call(cards, function(card){
+      var a = card.querySelector("[data-pick]"); if(!a) return;
+      var m = +a.getAttribute("data-pick");
+      var st = av.starts.filter(function(x){return x.months.indexOf(m)>=0})[0];
+      var rng = card.querySelector(".rng");
+      if(!st){ card.style.display = "none"; return; }
+      card.style.display = ""; shown++;
+      var names = [];
+      for(var i=0;i<m;i++){ var mm = monthById(st.month+i); if(mm) names.push(mm.label.split(" ")[0]); }
+      if(!rng){ rng = document.createElement("p"); rng.className = "c rng"; card.insertBefore(rng, a); }
+      rng.textContent = names.length === 1 ? names[0] : names.length === 2 ? names.join(" & ") : names[0] + " - " + names[names.length-1];
+    });
+    var h = document.getElementById("harga"); if(h) h.style.display = shown ? "" : "none";
+  }
+
   function start(){
     T.availability().then(function(r){
       if(!r || !r.ok){
@@ -458,6 +476,7 @@ h1{font-size:clamp(2rem,6.4vw,3.8rem)!important;max-width:20ch!important}
       if(q.get("name")) $("fName").value = q.get("name");
       if(q.get("email")) $("fEmail").value = q.get("email");
       show($("loading"),false); show($("step1"),true);
+      syncCards();
       render();
     });
   }
@@ -483,7 +502,7 @@ h1{font-size:clamp(2rem,6.4vw,3.8rem)!important;max-width:20ch!important}
     var c = this.value.trim(); if(!c) return;
     T.checkCode(c).then(function(r){
       var el = $("codeMsg");
-      if(r && r.ok && r.valid){ el.className="okmsg"; el.textContent="Kod sah. RM10 akan ditolak daripada tempahan pertama anda."; }
+      if(r && r.ok && r.valid){ el.className="okmsg"; el.textContent="Kod sah. RM7 akan ditolak daripada tempahan pertama anda."; }
       else if(r && r.ok){ el.className="badmsg"; el.textContent="Kod tidak dijumpai."; }
     });
   });
