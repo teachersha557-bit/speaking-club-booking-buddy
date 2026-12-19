@@ -939,7 +939,7 @@ export interface ConfirmationData {
 const reminder = `<div style="background:#f6f6f6;border-radius:8px;padding:10px 14px;margin:14px 0;font-size:12.5px;line-height:1.5;color:#444">
 <b>Quick reminders 📌</b>
 <ul style="padding-left:18px;margin:6px 0 0">
-<li>No refunds for paid classes. You can gift your remaining classes to a friend, just WhatsApp Teacher in advance.</li>
+<li>No refunds for paid classes. You can gift your remaining classes to 1 friend, just WhatsApp Teacher in advance.</li>
 <li>Missed a class? It is forfeited (no replacement or refund).</li>
 <li>If no student joins within 15 minutes, the class is cancelled.</li>
 <li>Technical issues are the student's responsibility. Can't hear or see? Leave and rejoin the Google Meet.</li>
