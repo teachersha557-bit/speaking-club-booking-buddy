@@ -11,6 +11,7 @@ import {
   bclCanVerify,
   bclCreatePaymentLink,
   bclFormUrl,
+  isCustomAmountForm,
   bclGetTransaction,
   calAddAttendee,
   calCreateBlockEvent,
@@ -195,6 +196,8 @@ export interface PublicBooking {
   hold_expires_at: string | null;
   payment_url: string | null;
   payment_mode: string;
+  /** true when the BCL form asks the student to type the amount (and booking code) themselves */
+  custom_amount: boolean;
   confirmed_at: string | null;
   referral_code: string | null;
 }
@@ -270,6 +273,7 @@ function publicView(b: any, blocks: LoadedBlock[], referralCode: string | null):
     hold_expires_at: holdActive ? b.hold_expires_at : null,
     payment_url: holdActive ? b.payment_link : null,
     payment_mode: b.payment_mode,
+    custom_amount: isCustomAmountForm(b.payment_link),
     confirmed_at: b.confirmed_at,
     referral_code: b.status === "confirmed" ? referralCode : null,
   };

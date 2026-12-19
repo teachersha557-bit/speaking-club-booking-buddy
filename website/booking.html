@@ -92,6 +92,7 @@ h2{font-size:1.3rem}
       <div class="lines" id="lines"></div>
       <div class="total"><span>Jumlah bayaran</span><span id="due"></span></div>
       <a class="btn" id="payBtn" href="#" target="_blank" rel="noopener">Bayar di BCL</a>
+      <p class="small" id="formNote" hidden></p>
       <p class="small" id="holdNote" style="margin-top:12px"></p>
     </div>
 
@@ -159,6 +160,9 @@ h2{font-size:1.3rem}
       $("payBtn").href = b.payment_url || "#";
       $("payBtn").hidden = !b.payment_url;
       $("holdNote").textContent = b.hold_expires_at ? "Tempat anda ditahan sehingga " + new Date(b.hold_expires_at).toLocaleTimeString("ms-MY",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kuala_Lumpur"}) + ". Selepas itu anda perlu tempah semula." : "";
+      var f = $("formNote");
+      f.hidden = !b.custom_amount;
+      if(b.custom_amount) f.textContent = "Di borang BCL, masukkan jumlah " + T.rm(b.amount_due) + " dan taip kod tempahan " + b.reference + " dalam ruangan catatan.";
       $("statusText").textContent = "menunggu pengesahan";
       $("statusNote").textContent = "Selepas anda bayar, halaman ini akan bertukar sendiri apabila BCL mengesahkan bayaran. Link kelas bulan pertama dihantar ke e-mel anda.";
     } else if(s === "confirmed"){

@@ -82,3 +82,30 @@ d2("bclFormUrl per package", () => {
     e2(bclFormUrl(3, 261, 261)).toBe("https://x/single");
   });
 });
+
+d2("bclFormUrl discounts", () => {
+  const keys = [
+    "BCL_FORM_URL",
+    "BCL_FORM_URL_1",
+    "BCL_FORM_URL_2",
+    "BCL_FORM_URL_2_OFF7",
+    "BCL_FORM_URL_CUSTOM",
+  ];
+  afterEach(() => keys.forEach((k) => delete process.env[k]));
+  i2(
+    "RM7 off -> OFF7 form; other discounts -> custom-amount form; none -> package form",
+    async () => {
+      const { isCustomAmountForm } = await import("./server/integrations.server");
+      process.env["BCL_FORM_URL_2"] = "https://x/two";
+      process.env["BCL_FORM_URL_2_OFF7"] = "https://x/two-off";
+      process.env["BCL_FORM_URL_CUSTOM"] = "https://x/custom";
+      e2(bclFormUrl(2, 194, 194)).toBe("https://x/two");
+      e2(bclFormUrl(2, 194, 187)).toBe("https://x/two-off");
+      e2(bclFormUrl(2, 194, 180)).toBe("https://x/custom"); // RM14 off (friend + credit)
+      e2(isCustomAmountForm("https://x/custom")).toBe(true);
+      e2(isCustomAmountForm("https://x/two")).toBe(false);
+      delete process.env["BCL_FORM_URL_2_OFF7"];
+      e2(bclFormUrl(2, 194, 187)).toBe("https://x/custom"); // no OFF7 form -> type-the-amount form
+    },
+  );
+});

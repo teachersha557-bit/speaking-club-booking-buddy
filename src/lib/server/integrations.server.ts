@@ -110,24 +110,31 @@ export function bclCanCreateLinks() {
 /** Back-compat name. */
 export const bclConfigured = bclCanVerify;
 /**
- * Fixed-price BCL form for a package. One form per package price:
- *   BCL_FORM_URL_1 (RM107), BCL_FORM_URL_2 (RM194), BCL_FORM_URL_3 (RM261).
- * Optional forms for a booking that is exactly RM7 cheaper (friend code or credit):
- *   BCL_FORM_URL_1_OFF7, BCL_FORM_URL_2_OFF7, BCL_FORM_URL_3_OFF7.
- * Falls back to BCL_FORM_URL (single form) when a package has none.
+ * Which BCL form a booking is sent to (used when BCL_PAYMENT_MODE=form).
+ *  - No discount: the fixed-price form for the package: BCL_FORM_URL_1 (RM107), _2 (RM194), _3 (RM261).
+ *  - Exactly RM7 off (friend code or referral credit): BCL_FORM_URL_1_OFF7 / _2_OFF7 / _3_OFF7 if set.
+ *  - Any other discount: BCL_FORM_URL_CUSTOM, a BCL form where the student types the amount
+ *    (the booking page tells them how much). Verification still checks the amount paid.
+ * Anything not configured falls back to the package form, then BCL_FORM_URL.
  */
 export function bclFormUrl(months?: number, listPrice?: number, price?: number) {
-  if (months) {
-    const off =
-      listPrice !== undefined &&
-      price !== undefined &&
-      Math.round((listPrice - price) * 100) === 700;
-    const specific =
-      (off ? process.env[`BCL_FORM_URL_${months}_OFF7`] : undefined) ||
-      process.env[`BCL_FORM_URL_${months}`];
-    if (specific) return specific;
+  const base = (m?: number) =>
+    (m ? process.env[`BCL_FORM_URL_${m}`] : undefined) ||
+    process.env["BCL_FORM_URL"] ||
+    BCL_FORM_URL_DEFAULT;
+  if (!months || listPrice === undefined || price === undefined) return base(months);
+  const off = Math.round((listPrice - price) * 100);
+  if (off <= 0) return base(months);
+  if (off === 700) {
+    const f = process.env[`BCL_FORM_URL_${months}_OFF7`];
+    if (f) return f;
   }
-  return process.env["BCL_FORM_URL"] || BCL_FORM_URL_DEFAULT;
+  return process.env["BCL_FORM_URL_CUSTOM"] || base(months);
+}
+/** True when this link is the "type the amount yourself" form. */
+export function isCustomAmountForm(url: string | null | undefined) {
+  const c = process.env["BCL_FORM_URL_CUSTOM"];
+  return !!url && !!c && url === c;
 }
 export function bclTestMode() {
   return (process.env["BCL_TEST_MODE"] ?? "true").toLowerCase() !== "false";
