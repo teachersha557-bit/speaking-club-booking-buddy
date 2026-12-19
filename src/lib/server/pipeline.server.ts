@@ -911,7 +911,7 @@ const wrap = (
 ) => `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,sans-serif;color:#222">
 <div style="max-width:560px;margin:0 auto;padding:24px">${inner}
 ${groupBox()}${after}
-<p>Can't wait to see you soon! Jumpa dalam kelas nanti. 🍓<br>Teacher Sha</p></div></body></html>`;
+<p>Can't wait to see you soon! Jumpa dalam kelas nanti.<br>Teacher Sha</p></div></body></html>`;
 
 const datesList = (dates: string[]) =>
   `<ul style="padding-left:20px;margin:6px 0">${dates.map((d) => `<li>${esc(fmtEn(d))}, 8–9 PM</li>`).join("")}</ul>`;
@@ -966,7 +966,7 @@ export function confirmationHtml(d: ConfirmationData) {
     .join("");
   return wrap(
     `
-<h1 style="font-size:22px">Kelas Speaking Hebat: Your Booking Is Confirmed! 🍓</h1>
+<h1 style="font-size:22px">Kelas Speaking Hebat: Your Booking Is Confirmed!</h1>
 <p>Hi ${esc(d.name)},</p>
 <p>Your payment was received and verified. Thank you!</p>
 <p><b>Booking reference:</b> ${esc(d.reference)}</p>
@@ -983,7 +983,7 @@ export function monthLinkHtml(
   link: string,
 ) {
   return wrap(`
-<h1 style="font-size:22px">Your ${esc(block.label)} class link 🍓</h1>
+<h1 style="font-size:22px">Your ${esc(block.label)} class link</h1>
 <p>Hi ${esc(name)},</p>
 <p>Here is the Google Meet link for <b>all your ${esc(block.label)} classes</b>:</p>
 <p style="background:#fff6d6;padding:12px;border-radius:8px"><a href="${esc(link)}">${esc(link)}</a></p>
@@ -1005,7 +1005,7 @@ export function continueHtml(o: {
       ? ""
       : `<p style="background:#fff6d6;padding:10px 12px;border-radius:8px"><b>Only ${o.slotsLeft} slot${o.slotsLeft === 1 ? "" : "s"} left</b> for ${esc(o.next.label)}.</p>`;
   return wrap(`
-<h1 style="font-size:22px">Great job finishing ${esc(o.doneLabel)}! 🍓</h1>
+<h1 style="font-size:22px">Great job finishing ${esc(o.doneLabel)}!</h1>
 <p>Hi ${esc(o.name)},</p>
 <p>Want to keep speaking English with confidence? Your next month is open for booking:</p>
 <p><b>${esc(o.next.label)}</b> (${fmtMoney(o.price)})</p>${datesList(o.next.dates)}${slots}
