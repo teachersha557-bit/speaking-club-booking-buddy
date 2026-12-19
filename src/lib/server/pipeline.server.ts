@@ -791,6 +791,14 @@ export async function fulfil(bookingId: string, deadline = Date.now() + 8000) {
   if (!first) return;
   try {
     await addToBlock(bookingId, first, loaded.student.email);
+    // Every month they paid for: add them to its calendar event now, so all invites arrive at once.
+    for (const blk of loaded.blocks.slice(1)) {
+      try {
+        await addToBlock(bookingId, blk, loaded.student.email);
+      } catch (e) {
+        console.error("later month invite (retried by the monthly job)", errMsg(e));
+      }
+    }
     await sb
       .from("bookings")
       .update({ calendar_status: "done", calendar_error: null })
@@ -913,7 +921,7 @@ export interface ConfirmationData {
   list_price: number;
   friend_discount: number;
   credit_applied: number;
-  blocks: { month: number; label: string; dates: string[] }[];
+  blocks: { month: number; label: string; dates: string[]; link?: string | null }[];
   firstLink: string;
   referralCode: string | null;
 }
@@ -940,7 +948,24 @@ export function confirmationHtml(d: ConfirmationData) {
 <ul style="padding-left:20px">${lines.join("")}</ul>
 <p style="background:#fff6d6;padding:12px;border-radius:8px"><b>Your ${esc(first.label)} class link (one link for all classes this month):</b><br>
 <a href="${esc(d.firstLink)}">${esc(d.firstLink)}</a></p>
-${later.length ? `<p>${later.map((b) => `Your <b>${esc(b.label)}</b> link will be emailed on <b>${esc(fmtEn(monthLinkDate(b.dates[0]!)))}</b> (3 days before that month starts).`).join("<br>")}</p>` : ""}
+${later
+  .filter((b) => b.link)
+  .map(
+    (b) =>
+      `<p style="background:#fff6d6;padding:12px;border-radius:8px"><b>Your ${esc(b.label)} class link:</b><br><a href="${esc(b.link!)}">${esc(b.link!)}</a></p>`,
+  )
+  .join("")}
+${
+  later.some((b) => !b.link)
+    ? `<p>${later
+        .filter((b) => !b.link)
+        .map(
+          (b) =>
+            `Your <b>${esc(b.label)}</b> link will be emailed on <b>${esc(fmtEn(monthLinkDate(b.dates[0]!)))}</b> (3 days before that month starts).`,
+        )
+        .join("<br>")}</p>`
+    : ""
+}
 <p><b>Your classes</b> (every class is 8–9 PM Malaysia time, on Google Meet):</p>${months}
 <p><b>Booking policies:</b></p><ul>
 <li>Paid upfront for the months above. There is no automatic subscription.</li>
@@ -1011,7 +1036,12 @@ export async function sendConfirmationEmail(bookingId: string, force: boolean): 
       list_price: Number(b.list_price ?? b.price),
       friend_discount: Number(b.friend_discount),
       credit_applied: Number(b.credit_applied),
-      blocks: loaded.blocks.map((x) => ({ month: x.month_no, label: x.label, dates: x.dates })),
+      blocks: loaded.blocks.map((x) => ({
+        month: x.month_no,
+        label: x.label,
+        dates: x.dates,
+        link: x.meet_link,
+      })),
       firstLink: first.meet_link,
       referralCode: student.referral_code,
     }),
