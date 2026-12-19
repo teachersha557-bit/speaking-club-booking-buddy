@@ -12,7 +12,7 @@ While `WAHA_TEST_MODE` is not exactly `false`, **no student is ever messaged**. 
 *would* get a message. To go live, set `WAHA_TEST_MODE` to `false` (see "Change a setting" below).
 
 ## Before each send day (about 5 minutes)
-Send days are the morning after each month's last class (27 Jan, 24 Feb, 17 Mar 2027 for the current calendar).
+Send days are the morning after each month's last class (27 Jan and 24 Feb 2027 for the current calendar).
 1. Open your Hugging Face Space page. If it says "Sleeping", press **Restart** or **Wake up** and wait about 2 minutes.
 2. Open the Space's `/dashboard` page (log in with the dashboard username and password you set).
 3. If the session says **WORKING**, you're done. If it says **SCAN_QR_CODE** or **STOPPED**, see the next section.
