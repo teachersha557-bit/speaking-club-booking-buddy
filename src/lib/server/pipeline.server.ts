@@ -34,6 +34,7 @@ import {
   monthLinkDue,
   mytParts,
   toCompact,
+  toE164,
 } from "../schedule";
 import { REF_RE, extractReferences, generateReference } from "../booking-rules";
 
@@ -632,9 +633,137 @@ export async function handleBclWebhook(rawBody: string, payload: Record<string, 
       .eq("dedupe_key", dedupe)
       .single();
     if (prev?.status === "processed") return { status: "duplicate" };
-    return processWebhook(prev!.id, refs, orderNumber);
+    return routeWebhook(prev!.id, payload, refs, orderNumber, dedupe);
   }
-  return processWebhook(log.id, refs, orderNumber);
+  return routeWebhook(log.id, payload, refs, orderNumber, dedupe);
+}
+
+/** With no BCL API token, a webhook is trusted only if the secret ?key= in its URL was checked (BCL_WEBHOOK_KEY). */
+function routeWebhook(
+  logId: string,
+  payload: Record<string, unknown>,
+  refs: string[],
+  orderNumber: string | undefined,
+  dedupe: string,
+) {
+  if (!bclCanVerify() && (process.env["BCL_WEBHOOK_KEY"] ?? "").length >= 16)
+    return processTrustedWebhook(logId, payload, dedupe);
+  return processWebhook(logId, refs, orderNumber);
+}
+
+/** Find the first value of any of these keys, anywhere in a nested object. */
+function deepFind(o: unknown, keys: string[], depth = 0): unknown {
+  if (!o || typeof o !== "object" || depth > 5) return undefined;
+  const rec = o as Record<string, unknown>;
+  for (const k of Object.keys(rec)) {
+    if (
+      keys.includes(k.toLowerCase().replace(/[^a-z]/g, "")) &&
+      rec[k] != null &&
+      typeof rec[k] !== "object"
+    )
+      return rec[k];
+  }
+  for (const k of Object.keys(rec)) {
+    const v = deepFind(rec[k], keys, depth + 1);
+    if (v !== undefined) return v;
+  }
+  return undefined;
+}
+
+/**
+ * Simple mode (no BCL API token): the webhook itself says "paid". Match it to ONE unpaid booking by payer
+ * email (or phone) + exact amount. Anything unclear is logged as "unmatched" and left for Teacher Sha to check.
+ */
+async function processTrustedWebhook(
+  logId: string,
+  payload: Record<string, unknown>,
+  dedupe: string,
+) {
+  const sb = await db();
+  const setLog = (status: string, error: string | null) =>
+    sb.from("webhook_logs").update({ status, error }).eq("id", logId);
+  const email = String(deepFind(payload, ["payeremail", "email", "customeremail"]) ?? "")
+    .trim()
+    .toLowerCase();
+  const phone = toE164(
+    String(
+      deepFind(payload, ["payertelephonenumber", "telephone", "phone", "payerphone", "mobile"]) ??
+        "",
+    ),
+  );
+  const amountRaw = deepFind(payload, ["amount", "subtotal", "totalamount", "total", "price"]);
+  const amount = Number(String(amountRaw ?? "").replace(/[^0-9.]/g, ""));
+  const statusRaw = String(
+    deepFind(payload, ["status", "paymentstatus", "statusdescription"]) ?? "",
+  )
+    .trim()
+    .toLowerCase();
+  const orderNo =
+    String(deepFind(payload, ["ordernumber", "orderno"]) ?? "").slice(0, 100) ||
+    `WH-${dedupe.slice(0, 16)}`;
+  if (/fail|cancel|pending|reject|expire/.test(statusRaw)) {
+    await setLog("pending_payment", `payload status "${statusRaw}"`);
+    return { status: "pending_payment" };
+  }
+  if (!Number.isFinite(amount) || amount <= 0 || (!email && !phone)) {
+    await setLog("unmatched", "No amount and payer email/phone found in notification");
+    return { status: "unmatched" };
+  }
+  const since = new Date(Date.now() - 45 * 86400e3).toISOString();
+  const { data: rows } = await sb
+    .from("bookings")
+    .select("id, reference, price, status, created_at, students(email, whatsapp)")
+    .eq("status", "held")
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const cents = Math.round(amount * 100);
+  const hits = (rows ?? []).filter((b: any) => {
+    const st = b.students;
+    const same =
+      (!!email && st?.email?.toLowerCase() === email) || (!!phone && st?.whatsapp === phone);
+    return same && Math.round(Number(b.price) * 100) === cents;
+  });
+  if (hits.length !== 1) {
+    await setLog(
+      "unmatched",
+      hits.length
+        ? `${hits.length} bookings match; check by hand`
+        : "No unpaid booking matches this payer and amount",
+    );
+    return { status: "unmatched" };
+  }
+  const b: any = hits[0];
+  await sb.from("payments").upsert(
+    {
+      order_number: orderNo,
+      booking_reference: b.reference,
+      booking_id: b.id,
+      amount,
+      subtotal: amount,
+      currency: "MYR",
+      status: "success",
+      is_paid: true,
+      verification_result: "paid per BCL webhook (matched by payer + amount)",
+      verified_at: nowIso(),
+      processed_at: nowIso(),
+      audit: payload as any,
+    },
+    { onConflict: "order_number" },
+  );
+  const { data: result, error } = await sb.rpc("confirm_booking", { _bid: b.id });
+  if (error) throw error;
+  if (result === "needs_resolution") {
+    await setLog("needs_resolution", "Paid, but the seat could not be confirmed");
+    return { status: "needs_resolution" };
+  }
+  try {
+    await fulfil(b.id, Date.now() + 6000);
+  } catch (e) {
+    console.error("fulfil after confirm", errMsg(e));
+  }
+  await setLog("processed", null);
+  return { status: "processed" };
 }
 
 async function processWebhook(logId: string, refs: string[], orderNumber?: string) {
