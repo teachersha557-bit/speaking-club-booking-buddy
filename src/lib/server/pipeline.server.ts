@@ -36,6 +36,7 @@ import {
   toCompact,
   toE164,
 } from "../schedule";
+import { confirmationPdf } from "./pdf.server";
 import { REF_RE, extractReferences, generateReference } from "../booking-rules";
 
 export const SITE_URL = (
@@ -959,6 +960,7 @@ async function sendLogged(o: {
   to: string;
   subject: string;
   html: string;
+  attachments?: { filename: string; mime: string; data: Uint8Array }[];
   force?: boolean;
 }): Promise<string> {
   const sb = await db();
@@ -1000,7 +1002,7 @@ async function sendLogged(o: {
     if (!claimed?.length) return "in_progress";
   }
   try {
-    await gmailSend(o.to, o.subject, o.html);
+    await gmailSend(o.to, o.subject, o.html, o.attachments);
     await sb
       .from("email_logs")
       .update({ status: "sent", sent_at: nowIso() })
@@ -1153,9 +1155,33 @@ export async function sendConfirmationEmail(bookingId: string, force: boolean): 
   const first = loaded.blocks[0];
   if (!first?.meet_link) return "no_link_yet";
   const { b, student } = loaded;
+  // A PDF copy of the confirmation (if it can't be made, the email still goes out without it).
+  let attachments: { filename: string; mime: string; data: Uint8Array }[] = [];
+  try {
+    const data = await confirmationPdf({
+      name: student.name,
+      reference: b.reference,
+      months: b.months,
+      paid: Number(b.price),
+      list_price: Number(b.list_price ?? b.price),
+      friend_discount: Number(b.friend_discount),
+      credit_applied: Number(b.credit_applied),
+      blocks: loaded.blocks.map((x) => ({ label: x.label, dates: x.dates, link: x.meet_link })),
+      referralCode: student.referral_code,
+      groupUrl: /^https:\/\/chat\.whatsapp\.com\//.test(process.env["WHATSAPP_GROUP_URL"] ?? "")
+        ? (process.env["WHATSAPP_GROUP_URL"] as string)
+        : "",
+    });
+    attachments = [
+      { filename: `Kelas-Speaking-Hebat-${b.reference}.pdf`, mime: "application/pdf", data },
+    ];
+  } catch (e) {
+    console.error("confirmation pdf", errMsg(e));
+  }
   return sendLogged({
     bookingId,
     type: "confirmation",
+    attachments,
     to: student.email,
     force,
     subject: "Kelas Speaking Hebat: Your Booking Is Confirmed!",

@@ -374,19 +374,59 @@ const b64 = (s: string) =>
 // eslint-disable-next-line no-control-regex
 const hdr = (v: string) => (/^[\x00-\x7F]*$/.test(v) ? v : `=?UTF-8?B?${b64(v)}?=`);
 
-export async function gmailSend(to: string, subject: string, html: string) {
+export async function gmailSend(
+  to: string,
+  subject: string,
+  html: string,
+  attachments: { filename: string; mime: string; data: Uint8Array }[] = [],
+) {
   if (/[\r\n]/.test(to)) throw new Error("Invalid recipient");
   const from = process.env["EMAIL_FROM"]; // optional, e.g. Teacher Sha <teachersha557@gmail.com>
-  const raw = [
+  const head = [
     ...(from ? [`From: ${hdr(from)}`] : []),
     `To: ${to}`,
     `Subject: ${hdr(subject)}`,
     "MIME-Version: 1.0",
-    'Content-Type: text/html; charset="UTF-8"',
-    "Content-Transfer-Encoding: base64",
-    "",
-    b64(html).replace(/.{76}/g, "$&\r\n"),
-  ].join("\r\n");
+  ];
+  const wrap76 = (x: string) => x.replace(/.{76}/g, "$&\r\n");
+  const bytesB64 = (u: Uint8Array) => {
+    let bin = "";
+    for (let i = 0; i < u.length; i += 0x8000)
+      bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
+  let raw: string;
+  if (!attachments.length) {
+    raw = [
+      ...head,
+      'Content-Type: text/html; charset="UTF-8"',
+      "Content-Transfer-Encoding: base64",
+      "",
+      wrap76(b64(html)),
+    ].join("\r\n");
+  } else {
+    const bd = "tsc_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    raw = [
+      ...head,
+      `Content-Type: multipart/mixed; boundary="${bd}"`,
+      "",
+      `--${bd}`,
+      'Content-Type: text/html; charset="UTF-8"',
+      "Content-Transfer-Encoding: base64",
+      "",
+      wrap76(b64(html)),
+      ...attachments.flatMap((at) => [
+        `--${bd}`,
+        `Content-Type: ${at.mime}; name="${at.filename}"`,
+        "Content-Transfer-Encoding: base64",
+        `Content-Disposition: attachment; filename="${at.filename}"`,
+        "",
+        wrap76(bytesB64(at.data)),
+      ]),
+      `--${bd}--`,
+      "",
+    ].join("\r\n");
+  }
   const enc = b64(raw).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   return google("gmail", "/gmail/v1/users/me/messages/send", {
     method: "POST",
