@@ -142,6 +142,7 @@ input[type=text],input[type=email],input[type=tel]{background:#fff;border:2px so
 .err{background:var(--yellow);border:2px solid #111;border-radius:12px}
 details{border-bottom:2px solid #111}
 .okmsg{color:#1a6d2e}.badmsg{color:#B3261E}
+.fullnote{background:var(--yellow,#FDDC5C);border:2px solid #111;border-radius:14px;padding:10px 14px;font-weight:700;margin:0 0 14px}
 footer{color:#111}
 .ref{background:var(--yellow)}
 .hero .btn.alt small{font-weight:500}
@@ -322,6 +323,7 @@ h1{font-size:clamp(2rem,6.4vw,3.8rem)!important;max-width:20ch!important}
       <div id="notice" class="soon" hidden></div>
 
       <div id="step1" hidden>
+        <div id="fullNote" class="fullnote" hidden></div>
         <b>Pilih pakej</b>
         <div class="opts" id="pkgs"></div>
 
@@ -460,15 +462,21 @@ h1{font-size:clamp(2rem,6.4vw,3.8rem)!important;max-width:20ch!important}
       }
       av = r;
       var first = av.starts[0];
+      // bulan yang sudah penuh (belum bermula tetapi tiada tempat lagi)
+      var fulls = av.months.filter(function(m){return m.status === "full"}).map(function(m){return m.label.split(" ")[0]});
+      var fullText = fulls.length ? fulls.join(" & ") + " sudah penuh." : "";
       if(av.state === "coming_soon" || !first){
-        $("nextLabel").textContent = "Kelas seterusnya";
-        $("nextDate").textContent = "Akan diumumkan";
-        notice('<b>Kelas baharu akan diumumkan tidak lama lagi.</b><br>Ikuti TikTok @tcershaa_ atau '+WA+' untuk dapat tahu dahulu.');
+        $("nextLabel").textContent = fulls.length ? "Semua kelas penuh" : "Kelas seterusnya";
+        $("nextDate").textContent = fulls.length ? "Penuh" : "Akan diumumkan";
+        if(fulls.length) notice('<b>' + T.esc(fullText) + '</b><br>Semua tempat sudah diambil. Sila '+WA+' untuk masuk senarai menunggu atau tahu bila kelas baharu dibuka.');
+        else notice('<b>Kelas baharu akan diumumkan tidak lama lagi.</b><br>Ikuti TikTok @tcershaa_ atau '+WA+' untuk dapat tahu dahulu.');
         return;
       }
       // kotak "kelas seterusnya" ikut bulan pertama yang masih boleh ditempah
       $("nextDate").textContent = T.fmt(first.first_class);
-      if(first.month > 1){ $("nextLabel").textContent = "Bulan seterusnya: " + first.label; }
+      if(fulls.length){ $("nextLabel").textContent = fullText + " Kelas seterusnya"; }
+      else if(first.month > 1){ $("nextLabel").textContent = "Bulan seterusnya: " + first.label; }
+      if(fulls.length){ var fn = $("fullNote"); fn.textContent = fullText + " Anda boleh daftar untuk " + first.label.split(" ")[0] + " di bawah."; fn.hidden = false; }
       // pra-pilih dari e-mel "teruskan kelas" (?m=2&name=..&email=..) atau butang pakej
       var q = new URLSearchParams(location.search);
       var qm = +q.get("m");
