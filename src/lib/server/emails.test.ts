@@ -17,7 +17,7 @@ const blocks = [
 const text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("email wording", () => {
-  it("confirmation: first link only, later link dates, amounts, referral code", () => {
+  it("confirmation: every month link, reminders, amounts, referral code", () => {
     const t = text(
       confirmationHtml({
         name: "Aisyah",
@@ -37,8 +37,11 @@ describe("email wording", () => {
     expect(t).toContain("Paid: RM251");
     expect(t).toContain("Your Januari 2027 class link");
     expect(t).toContain("https://meet.google.com/aaa-bbbb-ccc");
-    expect(t).toContain("Saturday, 30 January 2027"); // Februari link date
-    expect(t).toContain("Saturday, 27 February 2027"); // Mac link date
+    expect(t).toContain("Your Februari 2027 class link");
+    expect(t).toContain("Your Mac 2027 class link");
+    expect(t).toContain("No refunds for paid classes");
+    expect(t).toContain("within 15 minutes");
+    expect(t).toContain("rejoin the Google Meet");
     expect(t).toContain("Saturday, 27 March 2027, 8–9 PM");
     expect(t).toContain("SHA-4F7KQ");
   });

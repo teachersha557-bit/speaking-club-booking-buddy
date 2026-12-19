@@ -902,7 +902,7 @@ async function emailSent(sb: any, bookingId: string, type: string) {
 const groupBox = () => {
   const u = process.env["WHATSAPP_GROUP_URL"] ?? "";
   if (!/^https:\/\/chat\.whatsapp\.com\//.test(u)) return "";
-  return `<p style="background:#dff5e3;padding:12px;border-radius:8px;text-align:center"><b>Join our Kelas Speaking Hebat Group 💬</b><br>Class updates and good vibes from the community (class links are not shared there).<br><a href="${esc(u)}" style="display:inline-block;margin-top:8px;background:#25D366;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Join the group →</a></p>`;
+  return `<p style="background:#dff5e3;padding:12px;border-radius:8px;text-align:center"><b>Join our Kelas Speaking Hebat Group 💬</b><br>Make sure you join our WhatsApp group to get updates.<br><a href="${esc(u)}" style="display:inline-block;margin-top:8px;background:#25D366;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Join the group →</a></p>`;
 };
 
 const wrap = (
@@ -910,15 +910,16 @@ const wrap = (
 ) => `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,sans-serif;color:#222">
 <div style="max-width:560px;margin:0 auto;padding:24px">${inner}
 ${groupBox()}
-<p>Jumpa dalam kelas!<br>Teacher Sha</p></div></body></html>`;
+<p>Can't wait to see you soon! Jumpa dalam kelas nanti. 🍓<br>Teacher Sha</p></div></body></html>`;
 
 const datesList = (dates: string[]) =>
   `<ul style="padding-left:20px;margin:6px 0">${dates.map((d) => `<li>${esc(fmtEn(d))}, 8–9 PM</li>`).join("")}</ul>`;
 
 const referralNote = (code: string | null) =>
   code
-    ? `<p style="background:#e4f1d6;padding:12px;border-radius:8px"><b>Share &amp; save:</b> your referral code is <b>${esc(code)}</b>.
-     A friend who books with it gets <b>RM7 off</b>, and you get <b>RM7 credit</b> on your next payment once their payment is confirmed (credit is valid for 1 month).</p>`
+    ? `<p style="background:#e4f1d6;padding:12px;border-radius:8px"><b>Share &amp; save 💚</b><br>Your referral code: <b>${esc(code)}</b><br>
+     Get an extra <b>RM7 discount</b>, and your friend also gets <b>RM7 off</b> when they sign up using your code. Make sure they enter it during registration.
+     Your credit is valid for 1 month and is applied automatically to your next class booking with Teacher Sha.</p>`
     : "";
 
 export interface ConfirmationData {
@@ -935,8 +936,6 @@ export interface ConfirmationData {
 }
 
 export function confirmationHtml(d: ConfirmationData) {
-  const first = d.blocks[0]!;
-  const later = d.blocks.slice(1);
   const lines = [
     `<li>Package: ${d.months} month${d.months > 1 ? "s" : ""} (${d.blocks.reduce((n, b) => n + b.dates.length, 0)} classes), ${fmtMoney(d.list_price)}</li>`,
   ];
@@ -946,40 +945,28 @@ export function confirmationHtml(d: ConfirmationData) {
     lines.push(`<li>Referral credit used: −${fmtMoney(d.credit_applied)}</li>`);
   lines.push(`<li><b>Paid: ${fmtMoney(d.paid)}</b></li>`);
   const months = d.blocks
-    .map((b) => `<p style="margin:12px 0 0"><b>${esc(b.label)}</b>${datesList(b.dates)}</p>`)
+    .map((b, i) => {
+      const link = b.link ?? (i === 0 ? d.firstLink : null);
+      return `<p style="background:#fff6d6;padding:12px;border-radius:8px;margin:12px 0 0"><b>Your ${esc(b.label)} class link</b> (one link for all classes this month):<br>${
+        link
+          ? `<a href="${esc(link)}">${esc(link)}</a>`
+          : `<i>Your link will be emailed to you shortly.</i>`
+      }</p>${datesList(b.dates)}`;
+    })
     .join("");
   return wrap(`
-<h1 style="font-size:22px">Your Teacher Sha Speaking Club Booking Is Confirmed! 🍓</h1>
+<h1 style="font-size:22px">Kelas Speaking Hebat: Your Booking Is Confirmed! 🍓</h1>
 <p>Hi ${esc(d.name)},</p>
-<p>Your payment was received and verified successfully. Thank you!</p>
+<p>Your payment was received and verified. Thank you!</p>
 <p><b>Booking reference:</b> ${esc(d.reference)}</p>
 <ul style="padding-left:20px">${lines.join("")}</ul>
-<p style="background:#fff6d6;padding:12px;border-radius:8px"><b>Your ${esc(first.label)} class link (one link for all classes this month):</b><br>
-<a href="${esc(d.firstLink)}">${esc(d.firstLink)}</a></p>
-${later
-  .filter((b) => b.link)
-  .map(
-    (b) =>
-      `<p style="background:#fff6d6;padding:12px;border-radius:8px"><b>Your ${esc(b.label)} class link:</b><br><a href="${esc(b.link!)}">${esc(b.link!)}</a></p>`,
-  )
-  .join("")}
-${
-  later.some((b) => !b.link)
-    ? `<p>${later
-        .filter((b) => !b.link)
-        .map(
-          (b) =>
-            `Your <b>${esc(b.label)}</b> link will be emailed on <b>${esc(fmtEn(monthLinkDate(b.dates[0]!)))}</b> (3 days before that month starts).`,
-        )
-        .join("<br>")}</p>`
-    : ""
-}
 <p><b>Your classes</b> (every class is 8–9 PM Malaysia time, on Google Meet):</p>${months}
-<p><b>Booking policies:</b></p><ul>
-<li>Paid upfront for the months above. There is no automatic subscription.</li>
-<li>Each month has one Google Meet link, used for all classes in that month.</li>
+<p style="margin-top:22px"><b>Reminder 📌</b></p><ul style="padding-left:20px">
+<li><b>No refunds for paid classes.</b> However, you may gift your remaining classes to a friend. Just WhatsApp Teacher in advance.</li>
 <li>Missing a class means forfeiting that class. There is no carry-forward, replacement class or refund for student absence.</li>
-<li>Maximum 10 students per class.</li></ul>
+<li>If no student is present within 15 minutes of the class start, the class is cancelled and there will be no replacement.</li>
+<li>Technical issues are the responsibility of the student. If you cannot hear or see, please leave and rejoin the Google Meet.</li>
+<li>Na'udzubillah, if Teacher Sha is unable to make the class due to an emergency, she will notify the WhatsApp group and a replacement class will be given, along with the recording.</li></ul>
 ${referralNote(d.referralCode)}`);
 }
 
@@ -1035,7 +1022,7 @@ export async function sendConfirmationEmail(bookingId: string, force: boolean): 
     type: "confirmation",
     to: student.email,
     force,
-    subject: "Your Teacher Sha Speaking Club Booking Is Confirmed!",
+    subject: "Kelas Speaking Hebat: Your Booking Is Confirmed!",
     html: confirmationHtml({
       name: student.name,
       reference: b.reference,
