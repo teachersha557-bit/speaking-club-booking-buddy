@@ -18,6 +18,7 @@ import { Route as ApiPublicReferralRouteImport } from './routes/api/public/refer
 import { Route as ApiPublicBclWebhookRouteImport } from './routes/api/public/bcl/webhook'
 import { Route as ApiPublicBookingsIndexRouteImport } from './routes/api/public/bookings/index'
 import { Route as ApiPublicBookingsReferenceRouteImport } from './routes/api/public/bookings/$reference'
+import { Route as ApiPublicExportStudentsRouteImport } from './routes/api/public/export/students'
 import { Route as ApiPublicJobsAutomationRouteImport } from './routes/api/public/jobs/automation'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 
@@ -66,6 +67,11 @@ const ApiPublicBookingsReferenceRoute =
     path: '/api/public/bookings/$reference',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicExportStudentsRoute = ApiPublicExportStudentsRouteImport.update({
+  id: '/api/public/export/students',
+  path: '/api/public/export/students',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsAutomationRoute = ApiPublicJobsAutomationRouteImport.update({
   id: '/api/public/jobs/automation',
   path: '/api/public/jobs/automation',
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/api/public/referral': typeof ApiPublicReferralRoute
   '/api/public/bcl/webhook': typeof ApiPublicBclWebhookRoute
   '/api/public/bookings/$reference': typeof ApiPublicBookingsReferenceRoute
+  '/api/public/export/students': typeof ApiPublicExportStudentsRoute
   '/api/public/jobs/automation': typeof ApiPublicJobsAutomationRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/bookings/': typeof ApiPublicBookingsIndexRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/api/public/referral': typeof ApiPublicReferralRoute
   '/api/public/bcl/webhook': typeof ApiPublicBclWebhookRoute
   '/api/public/bookings/$reference': typeof ApiPublicBookingsReferenceRoute
+  '/api/public/export/students': typeof ApiPublicExportStudentsRoute
   '/api/public/jobs/automation': typeof ApiPublicJobsAutomationRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/bookings': typeof ApiPublicBookingsIndexRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/api/public/referral': typeof ApiPublicReferralRoute
   '/api/public/bcl/webhook': typeof ApiPublicBclWebhookRoute
   '/api/public/bookings/$reference': typeof ApiPublicBookingsReferenceRoute
+  '/api/public/export/students': typeof ApiPublicExportStudentsRoute
   '/api/public/jobs/automation': typeof ApiPublicJobsAutomationRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/bookings/': typeof ApiPublicBookingsIndexRoute
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/api/public/referral'
     | '/api/public/bcl/webhook'
     | '/api/public/bookings/$reference'
+    | '/api/public/export/students'
     | '/api/public/jobs/automation'
     | '/api/public/whatsapp/webhook'
     | '/api/public/bookings/'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/api/public/referral'
     | '/api/public/bcl/webhook'
     | '/api/public/bookings/$reference'
+    | '/api/public/export/students'
     | '/api/public/jobs/automation'
     | '/api/public/whatsapp/webhook'
     | '/api/public/bookings'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/api/public/referral'
     | '/api/public/bcl/webhook'
     | '/api/public/bookings/$reference'
+    | '/api/public/export/students'
     | '/api/public/jobs/automation'
     | '/api/public/whatsapp/webhook'
     | '/api/public/bookings/'
@@ -164,6 +176,7 @@ export interface RootRouteChildren {
   ApiPublicReferralRoute: typeof ApiPublicReferralRoute
   ApiPublicBclWebhookRoute: typeof ApiPublicBclWebhookRoute
   ApiPublicBookingsReferenceRoute: typeof ApiPublicBookingsReferenceRoute
+  ApiPublicExportStudentsRoute: typeof ApiPublicExportStudentsRoute
   ApiPublicJobsAutomationRoute: typeof ApiPublicJobsAutomationRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
   ApiPublicBookingsIndexRoute: typeof ApiPublicBookingsIndexRoute
@@ -234,6 +247,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBookingsReferenceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/export/students': {
+      id: '/api/public/export/students'
+      path: '/api/public/export/students'
+      fullPath: '/api/public/export/students'
+      preLoaderRoute: typeof ApiPublicExportStudentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/automation': {
       id: '/api/public/jobs/automation'
       path: '/api/public/jobs/automation'
@@ -270,6 +290,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicReferralRoute: ApiPublicReferralRoute,
   ApiPublicBclWebhookRoute: ApiPublicBclWebhookRoute,
   ApiPublicBookingsReferenceRoute: ApiPublicBookingsReferenceRoute,
+  ApiPublicExportStudentsRoute: ApiPublicExportStudentsRoute,
   ApiPublicJobsAutomationRoute: ApiPublicJobsAutomationRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
   ApiPublicBookingsIndexRoute: ApiPublicBookingsIndexRoute,

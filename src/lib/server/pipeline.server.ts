@@ -1757,3 +1757,36 @@ export async function runTick(budgetMs = 20_000) {
 }
 
 export { toCompact };
+
+// ---------------------------------------------------------------------------
+// Google Sheets export: the sheet pulls this CSV on a schedule (IMPORTDATA).
+// ---------------------------------------------------------------------------
+function csvCell(v: unknown): string {
+  const s = v === null || v === undefined ? "" : String(v);
+  // Stop spreadsheet formulas from being injected by a student's typed name.
+  const safe = /^[=+\-@\t\r]/.test(s) && !/^[+-]\d[\d ]*$/.test(s) ? `'${s}` : s;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+export async function studentListCsv(): Promise<string> {
+  const sb = await db();
+  const { data, error } = await sb.from("student_list").select("*");
+  if (error) throw new Error(error.message);
+  const cols = [
+    "booked_at_myt",
+    "reference",
+    "name",
+    "phone",
+    "email",
+    "months",
+    "package",
+    "amount_rm",
+    "paid_status",
+    "paid_at_myt",
+    "friend_code_used",
+    "own_referral_code",
+  ];
+  const lines = [cols.join(",")];
+  for (const r of data ?? []) lines.push(cols.map((c) => csvCell((r as any)[c])).join(","));
+  return lines.join("\n") + "\n";
+}
