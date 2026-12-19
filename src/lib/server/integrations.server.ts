@@ -87,6 +87,26 @@ async function google(api: "calendar" | "gmail", path: string, init: RequestInit
     : gw("google_mail", "GOOGLE_MAIL_API_KEY", path, init);
 }
 
+/** Replace the contents of one tab of a Google Sheet (needs the Sheets permission on the Google key). */
+export async function sheetsReplaceTab(
+  spreadsheetId: string,
+  tab: string,
+  rows: (string | number)[][],
+): Promise<void> {
+  if (!googleDirect()) throw new Error("Google is not connected");
+  const token = await googleAccessToken();
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values`;
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const range = encodeURIComponent(`${tab}!A:Z`);
+  const clear = await fetch(`${base}/${range}:clear`, { method: "POST", headers, body: "{}" });
+  await readJson(clear, "Google Sheets clear");
+  const put = await fetch(
+    `${base}/${encodeURIComponent(`${tab}!A1`)}?valueInputOption=RAW`,
+    { method: "PUT", headers, body: JSON.stringify({ values: rows }) },
+  );
+  await readJson(put, "Google Sheets write");
+}
+
 export const calendarConfigured = () =>
   googleDirect() || (has("LOVABLE_API_KEY") && has("GOOGLE_CALENDAR_API_KEY"));
 export const gmailConfigured = () =>

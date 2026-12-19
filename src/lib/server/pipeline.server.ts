@@ -8,6 +8,7 @@
 // Google Calendar event / Meet link. A booking covers 1-3 consecutive blocks, paid upfront.
 import {
   bclCanCreateLinks,
+  sheetsReplaceTab,
   bclCanVerify,
   bclCreatePaymentLink,
   bclFormUrl,
@@ -919,6 +920,7 @@ export async function fulfil(bookingId: string, deadline = Date.now() + 8000) {
   if (!loaded || loaded.b.status !== "confirmed") return;
   const first = loaded.blocks[0];
   if (!first) return;
+  await syncStudentSheet(); // the sheet shows this booking as PAID straight away
   try {
     await addToBlock(bookingId, first, loaded.student.email);
     // Every month they paid for: add them to its calendar event now, so all invites arrive at once.
@@ -1753,7 +1755,8 @@ export async function runTick(budgetMs = 20_000) {
       console.error("fulfil", errMsg(e));
     }
   }
-  return { expired, checked, retried };
+  const sheet = await syncStudentSheet();
+  return { expired, checked, retried, sheet };
 }
 
 export { toCompact };
@@ -1768,25 +1771,54 @@ function csvCell(v: unknown): string {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-export async function studentListCsv(): Promise<string> {
+const STUDENT_COLS = [
+  "booked_at_myt",
+  "reference",
+  "name",
+  "phone",
+  "email",
+  "months",
+  "package",
+  "amount_rm",
+  "paid_status",
+  "paid_at_myt",
+  "friend_code_used",
+  "own_referral_code",
+];
+
+async function studentListRows(): Promise<(string | number)[][]> {
   const sb = await db();
   const { data, error } = await sb.from("student_list").select("*");
   if (error) throw new Error(error.message);
-  const cols = [
-    "booked_at_myt",
-    "reference",
-    "name",
-    "phone",
-    "email",
-    "months",
-    "package",
-    "amount_rm",
-    "paid_status",
-    "paid_at_myt",
-    "friend_code_used",
-    "own_referral_code",
-  ];
-  const lines = [cols.join(",")];
-  for (const r of data ?? []) lines.push(cols.map((c) => csvCell((r as any)[c])).join(","));
-  return lines.join("\n") + "\n";
+  const rows: (string | number)[][] = [STUDENT_COLS];
+  for (const r of data ?? [])
+    rows.push(
+      STUDENT_COLS.map((c) => {
+        const v = (r as any)[c];
+        return v === null || v === undefined ? "" : typeof v === "number" ? v : String(v);
+      }),
+    );
+  return rows;
+}
+
+export async function studentListCsv(): Promise<string> {
+  const rows = await studentListRows();
+  return rows.map((r) => r.map((c) => csvCell(c)).join(",")).join("\n") + "\n";
+}
+
+/**
+ * Copies the student list into the Google Sheet (tab "Students"). Runs every 10 minutes with the payment check
+ * and right after a booking is confirmed. Never throws: a sheet problem must not break bookings.
+ */
+export async function syncStudentSheet(): Promise<{ synced?: number; skipped?: string; error?: string }> {
+  const id = process.env["GOOGLE_SHEET_ID"] ?? "";
+  if (!id) return { skipped: "GOOGLE_SHEET_ID is not set" };
+  try {
+    const rows = await studentListRows();
+    await sheetsReplaceTab(id, "Students", rows);
+    return { synced: rows.length - 1 };
+  } catch (e) {
+    console.error("sheet sync", errMsg(e));
+    return { error: errMsg(e) };
+  }
 }
