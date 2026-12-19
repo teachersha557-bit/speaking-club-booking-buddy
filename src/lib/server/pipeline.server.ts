@@ -25,6 +25,12 @@ import {
   meetFrom,
   TEMPLATE_RENEWAL,
   waSendTemplate,
+  wahaConfigured,
+  wahaSendText,
+  wahaSleep,
+  wahaTestMode,
+  wahaWake,
+  renewalText,
   whatsappLive,
 } from "./integrations.server";
 import {
@@ -1373,11 +1379,17 @@ export async function runRenewalReminders(now = new Date()) {
   // If MAKE_RENEWAL_WEBHOOK_URL is set, each reminder is handed to Make.com, which sends the WhatsApp message.
   const makeUrl = process.env["MAKE_RENEWAL_WEBHOOK_URL"] ?? "";
   const viaMake = /^https:\/\/hook\.[a-z0-9.-]*make\.com\//i.test(makeUrl);
-  if (!viaMake && !whatsappLive())
+  // WAHA (self-hosted WhatsApp) takes priority when its address and key are set.
+  const viaWaha = wahaConfigured();
+  if (!viaWaha && !viaMake && !whatsappLive())
     return { skipped: "WhatsApp is not live (set WHATSAPP_LIVE=true after testing)" };
+  const testMode = viaWaha && wahaTestMode();
+  const batch = Math.max(1, Number(process.env["WAHA_BATCH"]) || 5); // keeps each run under Cloudflare's call limit
+  let wahaOk: { ready: boolean; status: string } | undefined;
   const sb = await db();
   const blocks = await loadBlocks(sb);
   let sent = 0;
+  let wouldSend = 0;
   for (const next of blocks) {
     const first = next.dates[0];
     const prev = blocks.find((x) => x.month_no === next.month_no - 1);
@@ -1398,6 +1410,16 @@ export async function runRenewalReminders(now = new Date()) {
         s = b.students;
       if (!s.whatsapp_consent || !s.whatsapp || !s.active || s.marketing_opt_out) continue;
       if (await studentCoversBlock(sb, s.id, next.id)) continue;
+      if (testMode) {
+        wouldSend++; // test mode: nobody is messaged and nothing is recorded
+        continue;
+      }
+      if (viaWaha) {
+        if (sent >= batch) return { sent, more: true }; // the next run continues
+        wahaOk ??= await wahaWake();
+        if (!wahaOk.ready) return { sent, waiting: `WAHA not ready: ${wahaOk.status}` };
+        if (sent > 0) await wahaSleep(7_000); // 7 seconds between students
+      }
       const ok = await sendOnce(
         {
           type: "renewal_reminder",
@@ -1407,7 +1429,19 @@ export async function runRenewalReminders(now = new Date()) {
           whatsapp_number: s.whatsapp,
           scheduled_for: `${continueDate(prevLast)}T11:00:00+08:00`,
         },
-        viaMake
+        viaWaha
+          ? () =>
+              wahaSendText(
+                s.whatsapp,
+                renewalText({
+                  name: s.name,
+                  slots_left: Math.max(0, next.capacity - next.taken),
+                  next_month: next.label,
+                  first_class: fmtEn(first),
+                  renew_url: renewalUrl(next, s.name, s.email),
+                }),
+              )
+          : viaMake
           ? async () => {
               const res = await fetch(makeUrl, {
                 method: "POST",
@@ -1437,7 +1471,7 @@ export async function runRenewalReminders(now = new Date()) {
       if (ok) sent++;
     }
   }
-  return { sent };
+  return testMode ? { test_mode: true, would_send: wouldSend, sent: 0 } : { sent };
 }
 
 const DONE = ["sent", "delivered", "read", "cancelled", "sending"];

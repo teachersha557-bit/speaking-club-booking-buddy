@@ -466,6 +466,80 @@ export const whatsappConfigured = () =>
 export const whatsappLive = () =>
   whatsappConfigured() && (process.env["WHATSAPP_LIVE"] ?? "").toLowerCase() === "true";
 
+// ---------------- WhatsApp via WAHA (self-hosted, unofficial) ----------------
+// WAHA runs on its own small host (e.g. a Hugging Face Space). Everything below uses plain fetch.
+export const wahaConfigured = () => has("WAHA_BASE_URL") && has("WAHA_API_KEY");
+/** Test mode is ON unless WAHA_TEST_MODE is exactly "false". In test mode no student is ever messaged. */
+export const wahaTestMode = () => (process.env["WAHA_TEST_MODE"] ?? "true").toLowerCase() !== "false";
+const wahaUrl = (path: string) => `${env("WAHA_BASE_URL").replace(/\/+$/, "")}${path}`;
+const wahaHeaders = () => ({ "X-Api-Key": env("WAHA_API_KEY"), "Content-Type": "application/json" });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const wahaSleep = sleep;
+
+/** Digits only, Malaysian style: 012-345 6789 / +6012... -> 6012345789 (no plus). Null if it does not look like a phone. */
+export function wahaNumber(raw: string): string | null {
+  let d = raw.replace(/[\s\-().+]/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  else if (d.startsWith("0")) d = "60" + d.slice(1);
+  return /^\d{9,15}$/.test(d) ? d : null;
+}
+
+/**
+ * Wakes a sleeping WAHA host and says whether WhatsApp is linked and ready.
+ * Free hosts take a while to wake, so this retries for up to `maxMs` before giving up.
+ */
+export async function wahaWake(maxMs = 90_000): Promise<{ ready: boolean; status: string }> {
+  const until = Date.now() + maxMs;
+  let status = "no answer yet (host may be asleep)";
+  do {
+    try {
+      const res = await fetch(wahaUrl("/api/sessions?all=true"), {
+        headers: wahaHeaders(),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.ok) {
+        const list: any = await res.json().catch(() => null);
+        const sessions = Array.isArray(list) ? list : [];
+        const me = sessions.find((x: any) => x?.name === wahaSession()) ?? sessions[0];
+        status = me?.status ?? "no WhatsApp session yet";
+        if (status === "WORKING") return { ready: true, status };
+        // Linked host but not logged in (e.g. SCAN_QR_CODE): waiting will not help.
+        if (me) return { ready: false, status };
+      } else status = `host answered ${res.status}`;
+    } catch (e) {
+      status = e instanceof Error ? e.message.slice(0, 120) : "no answer";
+    }
+    if (Date.now() + 5_000 < until) await sleep(5_000);
+  } while (Date.now() < until);
+  return { ready: false, status };
+}
+
+const wahaSession = () => process.env["WAHA_SESSION"] || "default";
+
+export async function wahaSendText(rawNumber: string, text: string): Promise<string | undefined> {
+  const number = wahaNumber(rawNumber);
+  if (!number) throw new Error("Phone number does not look valid");
+  const res = await fetch(wahaUrl("/api/sendText"), {
+    method: "POST",
+    headers: wahaHeaders(),
+    body: JSON.stringify({ session: wahaSession(), chatId: `${number}@c.us`, text }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const body: any = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`WAHA ${res.status}: ${JSON.stringify(body)?.slice(0, 300)}`);
+  const id = body?.id;
+  return typeof id === "string" ? id : (id?._serialized ?? undefined);
+}
+
+const DEFAULT_RENEWAL_TEXT =
+  "Hi {name}! Remember to register to continue your Kelas Speaking Hebat classes. Only {slots_left} slots are left for {next_month}. Register to continue here: {renew_url}";
+
+/** The message text is editable in the Cloudflare dashboard (variable RENEWAL_MESSAGE). Use \n for a new line. */
+export function renewalText(v: Record<string, string | number>): string {
+  const tpl = (process.env["RENEWAL_MESSAGE"] || DEFAULT_RENEWAL_TEXT).replace(/\\n/g, "\n");
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m));
+}
+
 export const TEMPLATE_RENEWAL = () =>
   process.env["WHATSAPP_TEMPLATE_RENEWAL"] || "renewal_reminder";
 

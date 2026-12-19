@@ -20,6 +20,7 @@ import { Route as ApiPublicBookingsIndexRouteImport } from './routes/api/public/
 import { Route as ApiPublicBookingsReferenceRouteImport } from './routes/api/public/bookings/$reference'
 import { Route as ApiPublicExportStudentsRouteImport } from './routes/api/public/export/students'
 import { Route as ApiPublicJobsAutomationRouteImport } from './routes/api/public/jobs/automation'
+import { Route as ApiPublicWhatsappTriggerRouteImport } from './routes/api/public/whatsapp/trigger'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -77,6 +78,12 @@ const ApiPublicJobsAutomationRoute = ApiPublicJobsAutomationRouteImport.update({
   path: '/api/public/jobs/automation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWhatsappTriggerRoute =
+  ApiPublicWhatsappTriggerRouteImport.update({
+    id: '/api/public/whatsapp/trigger',
+    path: '/api/public/whatsapp/trigger',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWhatsappWebhookRoute =
   ApiPublicWhatsappWebhookRouteImport.update({
     id: '/api/public/whatsapp/webhook',
@@ -94,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/api/public/bookings/$reference': typeof ApiPublicBookingsReferenceRoute
   '/api/public/export/students': typeof ApiPublicExportStudentsRoute
   '/api/public/jobs/automation': typeof ApiPublicJobsAutomationRoute
+  '/api/public/whatsapp/trigger': typeof ApiPublicWhatsappTriggerRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/bookings/': typeof ApiPublicBookingsIndexRoute
 }
@@ -107,6 +115,7 @@ export interface FileRoutesByTo {
   '/api/public/bookings/$reference': typeof ApiPublicBookingsReferenceRoute
   '/api/public/export/students': typeof ApiPublicExportStudentsRoute
   '/api/public/jobs/automation': typeof ApiPublicJobsAutomationRoute
+  '/api/public/whatsapp/trigger': typeof ApiPublicWhatsappTriggerRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/bookings': typeof ApiPublicBookingsIndexRoute
 }
@@ -122,6 +131,7 @@ export interface FileRoutesById {
   '/api/public/bookings/$reference': typeof ApiPublicBookingsReferenceRoute
   '/api/public/export/students': typeof ApiPublicExportStudentsRoute
   '/api/public/jobs/automation': typeof ApiPublicJobsAutomationRoute
+  '/api/public/whatsapp/trigger': typeof ApiPublicWhatsappTriggerRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/bookings/': typeof ApiPublicBookingsIndexRoute
 }
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/api/public/bookings/$reference'
     | '/api/public/export/students'
     | '/api/public/jobs/automation'
+    | '/api/public/whatsapp/trigger'
     | '/api/public/whatsapp/webhook'
     | '/api/public/bookings/'
   fileRoutesByTo: FileRoutesByTo
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/api/public/bookings/$reference'
     | '/api/public/export/students'
     | '/api/public/jobs/automation'
+    | '/api/public/whatsapp/trigger'
     | '/api/public/whatsapp/webhook'
     | '/api/public/bookings'
   id:
@@ -164,6 +176,7 @@ export interface FileRouteTypes {
     | '/api/public/bookings/$reference'
     | '/api/public/export/students'
     | '/api/public/jobs/automation'
+    | '/api/public/whatsapp/trigger'
     | '/api/public/whatsapp/webhook'
     | '/api/public/bookings/'
   fileRoutesById: FileRoutesById
@@ -178,6 +191,7 @@ export interface RootRouteChildren {
   ApiPublicBookingsReferenceRoute: typeof ApiPublicBookingsReferenceRoute
   ApiPublicExportStudentsRoute: typeof ApiPublicExportStudentsRoute
   ApiPublicJobsAutomationRoute: typeof ApiPublicJobsAutomationRoute
+  ApiPublicWhatsappTriggerRoute: typeof ApiPublicWhatsappTriggerRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
   ApiPublicBookingsIndexRoute: typeof ApiPublicBookingsIndexRoute
 }
@@ -261,6 +275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsAutomationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/whatsapp/trigger': {
+      id: '/api/public/whatsapp/trigger'
+      path: '/api/public/whatsapp/trigger'
+      fullPath: '/api/public/whatsapp/trigger'
+      preLoaderRoute: typeof ApiPublicWhatsappTriggerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/whatsapp/webhook': {
       id: '/api/public/whatsapp/webhook'
       path: '/api/public/whatsapp/webhook'
@@ -292,6 +313,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBookingsReferenceRoute: ApiPublicBookingsReferenceRoute,
   ApiPublicExportStudentsRoute: ApiPublicExportStudentsRoute,
   ApiPublicJobsAutomationRoute: ApiPublicJobsAutomationRoute,
+  ApiPublicWhatsappTriggerRoute: ApiPublicWhatsappTriggerRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
   ApiPublicBookingsIndexRoute: ApiPublicBookingsIndexRoute,
 }
