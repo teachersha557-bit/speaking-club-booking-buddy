@@ -416,12 +416,12 @@ h1{font-size:clamp(2rem,6.4vw,3.8rem)!important;max-width:20ch!important}
       var st = startMonth ? startById(startMonth) : av.starts.filter(function(x){return x.months.indexOf(p.months)>=0})[0];
       var ok = !!st && st.months.indexOf(p.months) >= 0;
       var first = st ? st.month : (av.starts[0] && av.starts[0].month);
-      var names = [];
-      for(var i=0;i<p.months && first;i++){ var mm = monthById(first+i); if(mm) names.push(mm.label.split(" ")[0]); }
+      var names = [], baki = null;
+      for(var i=0;i<p.months && first;i++){ var mm = monthById(first+i); if(mm){ names.push(mm.label.split(" ")[0]); baki = baki === null ? mm.remaining : Math.min(baki, mm.remaining); } }
       var range = names.length === p.months ? (p.months === 1 ? names[0] : names.length === 2 ? names.join(" & ") : names[0] + " - " + names[names.length-1]) : "";
       var best = p.months === 3 ? ' · Paling berbaloi' : '';
       var per = p.months === 1 ? T.rm(p.per_month) : T.rm(p.per_month) + ' / sebulan';
-      var note = ok ? p.classes + ' kelas' + (range ? ' · ' + range : '') : 'Fully booked';
+      var note = ok ? p.classes + ' kelas' + (range ? ' · ' + range : '') + (baki !== null ? ' · Baki slot: ' + baki : '') : 'Fully booked';
       return '<label class="opt'+(ok?'':' off')+(months===p.months?' on':'')+'"><input type="radio" name="pkg" value="'+p.months+'"'+(ok?'':' disabled')+(months===p.months?' checked':'')+' required><span><b>'+p.months+' bulan · '+per+T.esc(best)+'</b><small>'+T.esc(note)+'</small></span></label>';
     }).join("");
     var st = months ? (startMonth ? startById(startMonth) : av.starts.filter(function(x){return x.months.indexOf(months)>=0})[0]) : null;
