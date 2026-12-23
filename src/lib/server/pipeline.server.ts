@@ -48,7 +48,7 @@ import { confirmationPdf, REMINDER_LINES } from "./pdf.server";
 import { REF_RE, extractReferences, generateReference, referralLink } from "../booking-rules";
 
 export const SITE_URL = (
-  process.env["PUBLIC_SITE_URL"] || "https://teachershaspeaking.netlify.app"
+  process.env["PUBLIC_SITE_URL"] || "https://kelas-speaking-hebat.teachersha557.workers.dev"
 ).replace(/\/+$/, "");
 
 // The Supabase client is used untyped here: the generated types file is maintained by hand
