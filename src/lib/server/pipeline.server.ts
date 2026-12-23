@@ -44,7 +44,7 @@ import {
   toE164,
 } from "../schedule";
 import { confirmationPdf } from "./pdf.server";
-import { REF_RE, extractReferences, generateReference } from "../booking-rules";
+import { REF_RE, extractReferences, generateReference, referralLink } from "../booking-rules";
 
 export const SITE_URL = (
   process.env["PUBLIC_SITE_URL"] || "https://teachershaspeaking.netlify.app"
@@ -1070,6 +1070,7 @@ const datesList = (dates: string[]) =>
 const referralNote = (code: string | null) =>
   code
     ? `<div style="background:#e4f1d6;padding:12px;border-radius:8px"><b>Get an extra discount 💚</b><br>Your affiliate code: <b>${esc(code)}</b>
+     <p style="margin:8px 0 0">Your share link (the code is filled in for them): <a href="${esc(referralLink(SITE_URL, code))}">${esc(referralLink(SITE_URL, code))}</a></p>
      <p style="margin:8px 0 0"><b>Get an extra RM7 discount for you and your friend</b> when you promote this class to them. Just make sure they enter your code during registration.</p>
      <p style="margin:8px 0 0">Your credit is valid for 1 month and is applied automatically to your next class booking with Teacher Sha (inclusive of 1-to-1 class).</p></div>`
     : "";

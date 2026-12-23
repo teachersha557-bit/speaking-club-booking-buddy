@@ -1,6 +1,7 @@
 // A small PDF copy of the booking confirmation (attached to the confirmation email).
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { fmtEn, fmtMoney } from "../schedule";
+import { referralLink } from "../booking-rules";
 
 export const REMINDER_LINES = [
   "No refunds for paid classes. You can gift your remaining classes to 1 friend, just WhatsApp Teacher in advance.",
@@ -113,6 +114,10 @@ export async function confirmationPdf(d: PdfData): Promise<Uint8Array> {
   if (d.referralCode) {
     text("Get an extra discount", { size: 13, b: true, gap: 4 });
     text(`Your affiliate code: ${d.referralCode}`, { b: true, gap: 3 });
+    text(
+      `Your share link: ${referralLink(process.env["PUBLIC_SITE_URL"] || "https://kelas-speaking-hebat.teachersha557.workers.dev", d.referralCode)}`,
+      { size: 10, gap: 3 },
+    );
     text(
       "Get an extra RM7 discount for you and your friend when you promote this class to them. Just make sure they enter your code during registration.",
       { size: 10, gap: 3 },

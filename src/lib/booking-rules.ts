@@ -7,6 +7,11 @@ export const REF_RE = /^TSC-[A-Z0-9]{6}$/;
 /** Referral code format, e.g. SHA-4F7KQ. */
 export const REFERRAL_RE = /^SHA-[A-Z0-9]{5}$/;
 
+/** Shareable link that opens the website's registration form with the code already filled in. */
+export function referralLink(siteUrl: string, code: string): string {
+  return `${siteUrl.replace(/\/+$/, "")}/?ref=${encodeURIComponent(code)}#daftar`;
+}
+
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I to avoid confusion when typed into BCL
 
 export function generateReference(): string {

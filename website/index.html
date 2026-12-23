@@ -517,6 +517,21 @@ h1{font-size:clamp(2rem,6.4vw,3.8rem)!important;max-width:20ch!important}
     });
   });
 
+  // pautan rujukan: ?ref=SHA-XXXXX mengisi kod secara automatik
+  (function(){
+    var m = /[?&](?:ref|code)=([^&#]+)/i.exec(location.search || "");
+    var c = m ? decodeURIComponent(m[1]).trim().toUpperCase() : "";
+    if(/^SHA-[A-Z0-9]{5}$/.test(c)){
+      $("fCode").value = c;
+      var ev = document.createEvent("HTMLEvents"); ev.initEvent("blur", false, false); $("fCode").dispatchEvent(ev);
+      // buka terus di borang (bukan di atas). Ulang sebentar kerana bahagian halaman dimuat lewat dan boleh menolak paparan ke atas.
+      var go = function(){ var d = document.getElementById("daftar"); if(d) d.scrollIntoView(); };
+      go();
+      var n = 0, t = setInterval(function(){ if(++n > 8){ clearInterval(t); return; } go(); }, 400);
+      ["touchstart","wheel","keydown","mousedown"].forEach(function(e){ window.addEventListener(e, function(){ clearInterval(t); }, {once:true, passive:true}); });
+    }
+  })();
+
   // hantar tempahan
   $("bookForm").addEventListener("submit", function(e){
     e.preventDefault();
