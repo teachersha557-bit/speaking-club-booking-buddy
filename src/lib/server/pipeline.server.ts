@@ -38,12 +38,13 @@ import {
   continueDue,
   fmtEn,
   fmtMoney,
+  fmtMs,
   monthLinkDue,
   mytParts,
   toCompact,
   toE164,
 } from "../schedule";
-import { confirmationPdf } from "./pdf.server";
+import { confirmationPdf, REMINDER_LINES } from "./pdf.server";
 import { REF_RE, extractReferences, generateReference, referralLink } from "../booking-rules";
 
 export const SITE_URL = (
@@ -1098,35 +1099,67 @@ const reminder = `<div style="background:#f6f6f6;border-radius:8px;padding:10px 
 <li>Na'udzubillah, if Teacher has an emergency, she will tell the WhatsApp group and give a replacement class with the recording.</li></ul></div>`;
 
 export function confirmationHtml(d: ConfirmationData) {
+  // Same content and order as the PDF copy (Malay, yellow header, coloured boxes).
+  const u = process.env["WHATSAPP_GROUP_URL"] ?? "";
+  const groupUrl = /^https:\/\/chat\.whatsapp\.com\//.test(u) ? u : "";
+  const total = d.blocks.reduce((n, b) => n + b.dates.length, 0);
   const lines = [
-    `<li>Package: ${d.months} month${d.months > 1 ? "s" : ""} (${d.blocks.reduce((n, b) => n + b.dates.length, 0)} classes), ${fmtMoney(d.list_price)}</li>`,
+    `Pakej: ${d.months} bulan (${total} kelas), ${fmtMoney(d.list_price)}`,
   ];
-  if (d.friend_discount > 0)
-    lines.push(`<li>Referral discount: −${fmtMoney(d.friend_discount)}</li>`);
-  if (d.credit_applied > 0)
-    lines.push(`<li>Referral credit used: −${fmtMoney(d.credit_applied)}</li>`);
-  lines.push(`<li><b>Paid: ${fmtMoney(d.paid)}</b></li>`);
+  if (d.friend_discount > 0) lines.push(`Diskaun rujukan: −${fmtMoney(d.friend_discount)}`);
+  if (d.credit_applied > 0) lines.push(`Kredit rujukan digunakan: −${fmtMoney(d.credit_applied)}`);
+  const heading = (t: string) =>
+    `<h2 style="font-size:17px;margin:22px 0 8px;padding-left:10px;border-left:5px solid #fddc5c">${t}</h2>`;
+  const dateGrid = (dates: string[]) => {
+    const rows: string[] = [];
+    for (let i = 0; i < dates.length; i += 2) {
+      const cells = dates
+        .slice(i, i + 2)
+        .map((d2) => `<td style="padding:1px 12px 1px 0;font-size:13px">- ${esc(fmtMs(d2))}</td>`)
+        .join("");
+      rows.push(`<tr>${cells}</tr>`);
+    }
+    return `<table style="margin:4px 0 12px 8px;border-collapse:collapse">${rows.join("")}</table>`;
+  };
   const months = d.blocks
     .map((b, i) => {
       const link = b.link ?? (i === 0 ? d.firstLink : null);
-      return `<p style="background:#fff6d6;padding:12px;border-radius:8px;margin:12px 0 0"><b>Your ${esc(b.label)} class link</b><br>${
+      return `<p style="margin:12px 0 2px"><b>${esc(b.label)}</b></p>
+<p style="margin:0 0 4px">${
         link
-          ? `<a href="${esc(link)}">${esc(link)}</a>`
-          : `<i>Your link will be emailed to you shortly.</i>`
-      }</p>${datesList(b.dates)}`;
+          ? `Google Meet: <a href="${esc(link)}" style="color:#1a40b3">${esc(link)}</a>`
+          : `<i>Link anda akan dihantar melalui e-mel sebentar lagi.</i>`
+      }</p>${dateGrid(b.dates)}`;
     })
     .join("");
-  return wrap(
-    `
-<h1 style="font-size:22px">Kelas Speaking Hebat: Your Booking Is Confirmed!</h1>
-<p>Hi ${esc(d.name)},</p>
-<p>Your payment was received and verified. Thank you!</p>
-<p><b>Booking reference:</b> ${esc(d.reference)}</p>
-<ul style="padding-left:20px">${lines.join("")}</ul>
-<p><b>Your classes</b> (same link for all classes)</p>${months}
-${referralNote(d.referralCode)}`,
-    reminder,
-  );
+  const groupBlock = groupUrl
+    ? `<div style="background:#e4f1d6;border:1px solid #fddc5c;padding:12px 14px;margin:16px 0"><b>Pastikan dah masuk group WhatsApp untuk apa-apa makluman:</b><br><a href="${esc(groupUrl)}" style="color:#1a40b3">${esc(groupUrl)}</a></div>`
+    : "";
+  const refBlock = d.referralCode
+    ? `${heading("Ajak kawan, dapat diskaun tambahan")}<div style="background:#fff8d1;border:1px solid #fddc5c;padding:12px 14px">
+<p style="margin:0 0 6px;font-size:15px"><b>Kod rujukan anda: ${esc(d.referralCode)}</b></p>
+<p style="margin:0 0 6px;font-size:13px">Link kongsi anda: <a href="${esc(referralLink(SITE_URL, d.referralCode))}" style="color:#1a40b3">${esc(referralLink(SITE_URL, d.referralCode))}</a></p>
+<p style="margin:0 0 6px;font-size:13px">Kongsi link ini untuk terus ajak kawan yang lain. Bila kawan anda klik link ini, borang pendaftaran akan terbuka dengan kod anda sudah diisi.</p>
+<p style="margin:0;font-size:13px">Kawan anda dapat diskaun RM7, dan anda pun dapat kredit RM7 selepas kawan anda membayar. Kredit sah selama 1 bulan dan digunakan secara automatik pada tempahan kelas anda yang seterusnya dengan Teacher Sha (termasuk kelas 1-to-1).</p></div>`
+    : "";
+  return `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,sans-serif;color:#222">
+<div style="max-width:600px;margin:0 auto">
+<div style="background:#fddc5c;padding:18px 24px"><div style="font-size:22px;font-weight:bold">Kelas Speaking Hebat</div><div style="font-size:14px;font-weight:bold;color:#0f5a29">Tempahan disahkan</div></div>
+<div style="padding:8px 24px 24px">
+<p style="margin:14px 0 4px">Nama: ${esc(d.name)}</p>
+<p style="margin:0 0 4px"><b>Rujukan tempahan: ${esc(d.reference)}</b></p>
+${lines.map((l) => `<p style="margin:0 0 4px">${esc(l)}</p>`).join("")}
+<p style="margin:0 0 4px;font-size:16px"><b>Jumlah dibayar: ${fmtMoney(d.paid)}</b></p>
+${groupBlock}
+${heading("Kelas anda")}
+<p style="margin:0 0 8px;font-size:12px;color:#555">Setiap kelas 8-9 malam (waktu Malaysia). Link yang sama untuk semua kelas dalam satu bulan.</p>
+<div style="background:#fff8d1;border:1px solid #fddc5c;padding:10px 14px;font-size:13px">E-mel anda sudah di-invite pada Google Calendar untuk link Google Meet ini. Jadi anda akan dapat notification automatik daripada Google kepada peranti anda yang berdaftar dengan Gmail tersebut.</div>
+${months}
+${heading("Peringatan ringkas")}
+<ul style="padding-left:18px;margin:0;font-size:12.5px;line-height:1.5">${REMINDER_LINES.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+${refBlock}
+<p style="margin:20px 0 0"><b>Tak sabar nak jumpa anda! Jumpa dalam kelas nanti.</b><br>Teacher Sha</p>
+</div></div></body></html>`;
 }
 
 export function monthLinkHtml(
@@ -1205,7 +1238,7 @@ export async function sendConfirmationEmail(bookingId: string, force: boolean): 
     attachments,
     to: student.email,
     force,
-    subject: "Kelas Speaking Hebat: Your Booking Is Confirmed!",
+    subject: "Kelas Speaking Hebat: Tempahan anda disahkan!",
     html: confirmationHtml({
       name: student.name,
       reference: b.reference,

@@ -32,18 +32,20 @@ describe("email wording", () => {
         referralCode: "SHA-4F7KQ",
       }),
     );
-    expect(t).toContain("Package: 3 months (12 classes), RM261");
-    expect(t).toContain("Referral discount: −RM7");
-    expect(t).toContain("Paid: RM251");
-    expect(t).toContain("Your Januari 2027 class link");
+    expect(t).toContain("Pakej: 3 bulan (12 kelas), RM261");
+    expect(t).toContain("Diskaun rujukan: −RM7");
+    expect(t).toContain("Jumlah dibayar: RM251");
+    expect(t).toContain("Januari 2027");
     expect(t).toContain("https://meet.google.com/aaa-bbbb-ccc");
-    expect(t).toContain("Your Februari 2027 class link");
-    expect(t).toContain("Your Mac 2027 class link");
-    expect(t).toContain("No refunds for paid classes");
-    expect(t).toContain("within 15 minutes");
-    expect(t).toContain("rejoin the Google Meet");
-    expect(t).toContain("Saturday, 27 March 2027, 8–9 PM");
+    expect(t).toContain("Februari 2027");
+    expect(t).toContain("Mac 2027");
+    expect(t).toContain("Tiada refund selepas pembayaran");
+    expect(t).toContain("15 minit");
+    expect(t).toContain("keluar dan masuk semula Google Meet".replace("keluar","Keluar"));
+    expect(t).toContain("Sabtu, 27 Mac 2027");
+    expect(t).toContain("sudah di-invite pada Google Calendar");
     expect(t).toContain("SHA-4F7KQ");
+    expect(t).toContain("/?ref=SHA-4F7KQ#daftar");
   });
   it("1-month confirmation has no 'will be emailed' line", () => {
     const t = text(
@@ -60,8 +62,8 @@ describe("email wording", () => {
         referralCode: null,
       }),
     );
-    expect(t).not.toContain("will be emailed");
-    expect(t).not.toContain("Share & save");
+    expect(t).not.toContain("akan dihantar melalui e-mel");
+    expect(t).not.toContain("Ajak kawan");
   });
   it("escapes names and links", () => {
     const h = confirmationHtml({
