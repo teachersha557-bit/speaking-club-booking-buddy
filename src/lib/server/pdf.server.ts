@@ -96,6 +96,11 @@ export async function confirmationPdf(d: PdfData): Promise<Uint8Array> {
     text(`Kredit rujukan digunakan: -${fmtMoney(d.credit_applied)}`, { gap: 2 });
   text(`Jumlah dibayar: ${fmtMoney(d.paid)}`, { b: true, gap: 10 });
 
+  if (d.groupUrl) {
+    text("Pastikan dah masuk group WhatsApp untuk apa-apa makluman:", { size: 11, b: true, gap: 2 });
+    text(d.groupUrl, { size: 11, color: rgb(0.1, 0.25, 0.7), gap: 10 });
+  }
+
   text("Kelas anda (link yang sama untuk semua kelas dalam satu bulan)", { size: 13, b: true, gap: 6 });
   for (const b of d.blocks) {
     text(b.label, { b: true, gap: 2 });
@@ -126,10 +131,6 @@ export async function confirmationPdf(d: PdfData): Promise<Uint8Array> {
       "Kawan anda dapat diskaun RM7, dan anda pun dapat kredit RM7 selepas kawan anda membayar. Kredit sah selama 1 bulan dan digunakan secara automatik pada tempahan kelas anda yang seterusnya dengan Teacher Sha (termasuk kelas 1-to-1).",
       { size: 10, gap: 10 },
     );
-  }
-  if (d.groupUrl) {
-    text("Sertai group WhatsApp Kelas Speaking Hebat untuk makluman terkini:", { size: 10, gap: 2 });
-    text(d.groupUrl, { size: 10, color: rgb(0.1, 0.25, 0.7), gap: 10 });
   }
   text("Tak sabar nak jumpa anda! Jumpa dalam kelas nanti.", { b: true, gap: 2 });
   text("Teacher Sha");
