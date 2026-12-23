@@ -413,12 +413,24 @@ export async function getPublicBooking(reference: string): Promise<PublicBooking
 /** Is this referral code real? (Used by the website's code box; reveals nothing else.) */
 export async function checkReferralCode(code: string): Promise<boolean> {
   const sb = await db();
-  const { data } = await sb
-    .from("students")
-    .select("id")
-    .eq("referral_code", code.trim().toUpperCase())
+  const c = code.trim().toUpperCase();
+  const { data } = await sb.from("students").select("id").eq("referral_code", c).maybeSingle();
+  if (data) return true;
+  // Promo code: valid while fewer than max_paid_uses students have PAID with it (unpaid bookings do not use it up).
+  const { data: promo } = await sb
+    .from("promo_codes")
+    .select("max_paid_uses")
+    .eq("code", c)
+    .eq("active", true)
     .maybeSingle();
-  return !!data;
+  if (!promo) return false;
+  const { data: used } = await sb
+    .from("bookings")
+    .select("student_id")
+    .eq("referral_code_used", c)
+    .eq("status", "confirmed")
+    .eq("payment_status", "paid");
+  return new Set((used ?? []).map((r: any) => r.student_id)).size < promo.max_paid_uses;
 }
 
 // ---------------------------------------------------------------------------
