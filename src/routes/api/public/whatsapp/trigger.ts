@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 // (must equal the MANUAL_TRIGGER_KEY secret set in Cloudflare).
 //   POST ?action=status  -> is WAHA awake and logged in?
 //   POST ?action=test    -> sends ONE sample message to WAHA_TEST_NUMBER only
+//   POST ?action=payments -> checks BCL for unpaid bookings now and confirms paid ones (same as the 10-minute timer)
 //   POST ?action=run     -> runs the renewal reminders now (still sends nothing to students while WAHA_TEST_MODE is not "false")
 async function authorised(request: Request) {
   const key = process.env["MANUAL_TRIGGER_KEY"] ?? "";
@@ -21,6 +22,11 @@ export const Route = createFileRoute("/api/public/whatsapp/trigger")({
         if (!(await authorised(request))) return new Response("Unauthorized", { status: 401 });
         const action = new URL(request.url).searchParams.get("action") ?? "status";
         try {
+          if (action === "payments") {
+            // Same job the 10-minute timer runs: check BCL for held bookings and confirm paid ones.
+            const p = await import("@/lib/server/pipeline.server");
+            return Response.json({ ok: true, ...(await p.runTick()) });
+          }
           const i = await import("@/lib/server/integrations.server");
           if (!i.wahaConfigured())
             return Response.json({ ok: false, error: "WAHA_BASE_URL / WAHA_API_KEY are not set" }, { status: 400 });

@@ -247,7 +247,8 @@ export async function bclGetTransaction(orderNumber: string): Promise<BclVerifie
       status: m.status ?? null,
       currency: m.currency ?? null,
       amount: Number(m.amount),
-      subtotal: Number(m.subtotal_amount),
+      // BCL payment links report subtotal_amount as 0; the real amount is in `amount`.
+      subtotal: Number(m.subtotal_amount) > 0 ? Number(m.subtotal_amount) : Number(m.amount),
       payerEmail: m.payer_email ?? null,
       statusDescription: m.status_description ?? null,
       raw: {
